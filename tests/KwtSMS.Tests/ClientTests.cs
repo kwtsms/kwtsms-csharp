@@ -148,6 +148,24 @@ namespace KwtSMS.Tests
             Assert.Equal(149.0, client.CachedBalance);
         }
 
+        // 2026-12-03 21:55 +03: offline check that a decimal points-charged is kept, not truncated (#2172)
+        [Fact]
+        public void Send_DecimalPointsCharged_Kept()
+        {
+            var client = CreateClientWithMock(req =>
+            {
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent("{\"result\":\"OK\",\"msg-id\":\"d1\",\"numbers\":1,\"points-charged\":1.5,\"balance-after\":10.5}", System.Text.Encoding.UTF8, "application/json")
+                };
+            });
+
+            var result = client.Send("9655" + 1.ToString("D7"), "Decimal credit test (mocked)");
+
+            Assert.Equal("OK", result.Result);
+            Assert.Equal(1.5, result.PointsCharged);
+        }
+
         [Fact]
         public void Send_InvalidNumber_LocalRejection()
         {

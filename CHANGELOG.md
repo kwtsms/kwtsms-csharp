@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Decimal credit values (for example 1.5) in `points-charged` are now kept instead of truncated. `SendResult.PointsCharged` changed from `int?` to `double?`; update code that assigns it to an int.
+
 ## [0.7.0] - 2026-11-06
 
 Versions 0.4.0, 0.5.0 and 0.6.0 below were never published to NuGet (the latest NuGet version was 0.3.0). Their changes reach NuGet with 0.7.0.

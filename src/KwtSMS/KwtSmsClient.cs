@@ -358,7 +358,8 @@ namespace KwtSMS
                 {
                     sendResult.MsgId = response.ContainsKey("msg-id") ? response["msg-id"]?.ToString() : null;
                     sendResult.Numbers = GetInt(response, "numbers");
-                    sendResult.PointsCharged = GetInt(response, "points-charged");
+                    // 2026-12-03 21:55 +03: PointsCharged int? -> double?, keep decimal credits (#2172)
+                    sendResult.PointsCharged = GetDouble(response, "points-charged");
                     sendResult.BalanceAfter = GetDouble(response, "balance-after");
                     sendResult.UnixTimestamp = GetLong(response, "unix-timestamp");
 
@@ -706,7 +707,7 @@ namespace KwtSMS
             var msgIds = new List<string>();
             var errors = new List<Dictionary<string, object?>>();
             int totalNumbers = 0;
-            int totalPoints = 0;
+            double totalPoints = 0; // 2026-12-03 21:55 +03: double, keep decimal credits (#2172)
             double? lastBalance = null;
 
             for (int batchIdx = 0; batchIdx < batches.Count; batchIdx++)
@@ -723,7 +724,7 @@ namespace KwtSMS
                         msgIds.Add(batchResult["msg-id"]?.ToString() ?? "");
 
                     totalNumbers += GetIntFromDict(batchResult, "numbers");
-                    totalPoints += GetIntFromDict(batchResult, "points-charged");
+                    totalPoints += GetDoubleFromDict(batchResult, "points-charged") ?? 0; // 2026-12-03 21:55 +03: keep decimals (#2172)
 
                     var bal = GetDoubleFromDict(batchResult, "balance-after");
                     if (bal.HasValue) lastBalance = bal;

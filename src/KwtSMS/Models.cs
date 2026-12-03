@@ -45,7 +45,8 @@ namespace KwtSMS
         public int? Numbers { get; set; }
 
         /// <summary>SMS credits deducted.</summary>
-        public int? PointsCharged { get; set; }
+        // 2026-12-03 21:55 +03: PointsCharged int? -> double?, keep decimal credits (#2172)
+        public double? PointsCharged { get; set; }
 
         /// <summary>Balance immediately after deduction.</summary>
         public double? BalanceAfter { get; set; }
