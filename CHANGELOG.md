@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Error codes ERR034, ERR035, ERR036.
+
 ### Fixed
 - Decimal credit values (for example 1.5) in `points-charged` are now kept instead of truncated. `SendResult.PointsCharged` changed from `int?` to `double?`; update code that assigns it to an int.
 
