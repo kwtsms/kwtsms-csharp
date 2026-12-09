@@ -81,6 +81,7 @@ namespace KwtSMS
                 }
 
                 Logger.WriteLog(logFile, endpoint, payload, response, ok, errorMsg);
+                PreferExactCredits(response); // 2026-12-09 15:37 +03: prefer *-exact credit fields (#2172)
                 return response;
             }
             catch (TaskCanceledException)
@@ -121,6 +122,19 @@ namespace KwtSMS
                 };
                 Logger.WriteLog(logFile, endpoint, payload, response, false, errorMsg);
                 return ApiErrors.EnrichError(response);
+            }
+        }
+
+        /// <summary>
+        /// Sets each plain credit key to its *-exact value when that is numeric; the *-exact keys stay.
+        /// 2026-12-09 15:37 +03: prefer *-exact credit fields (#2172)
+        /// </summary>
+        internal static void PreferExactCredits(Dictionary<string, object?> dict)
+        {
+            foreach (var k in new[] { "available", "purchased", "points-charged", "balance-after" })
+            {
+                if (dict.TryGetValue(k + "-exact", out var exact) && (exact is double || exact is long || exact is int || exact is decimal))
+                    dict[k] = exact;
             }
         }
 
