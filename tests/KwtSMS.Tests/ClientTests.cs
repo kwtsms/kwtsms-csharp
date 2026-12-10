@@ -166,6 +166,55 @@ namespace KwtSMS.Tests
             Assert.Equal(1.5, result.PointsCharged);
         }
 
+        // 2026-12-09 15:37 +03: prefer *-exact credit fields (#2172)
+        [Fact]
+        public void Verify_ExactCreditsWin()
+        {
+            var client = CreateClientWithMock(req => new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent("{\"result\":\"OK\",\"available\":44,\"purchased\":0,\"available-exact\":44.5,\"purchased-exact\":0}", System.Text.Encoding.UTF8, "application/json")
+                });
+
+            var (ok, balance, error) = client.Verify();
+
+            Assert.True(ok);
+            Assert.Equal(44.5, balance);
+            Assert.Equal(44.5, client.CachedBalance);
+            Assert.Equal(0.0, client.CachedPurchased);
+        }
+
+        // 2026-12-09 15:37 +03: prefer *-exact credit fields (#2172)
+        [Fact]
+        public void Send_ExactCreditsWin()
+        {
+            var client = CreateClientWithMock(req => new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent("{\"result\":\"OK\",\"msg-id\":\"e1\",\"numbers\":1,\"points-charged\":3,\"balance-after\":44,\"points-charged-exact\":2.5,\"balance-after-exact\":44.5}", System.Text.Encoding.UTF8, "application/json")
+                });
+
+            var result = client.Send("9655" + 1.ToString("D7"), "Exact credit test (mocked)");
+
+            Assert.Equal("OK", result.Result);
+            Assert.Equal(2.5, result.PointsCharged);
+            Assert.Equal(44.5, result.BalanceAfter);
+            Assert.Equal(44.5, client.CachedBalance);
+        }
+
+        // 2026-12-09 15:37 +03: prefer *-exact credit fields (#2172)
+        [Fact]
+        public void Send_NoExactKeys_Unchanged()
+        {
+            var client = CreateClientWithMock(req => new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent("{\"result\":\"OK\",\"msg-id\":\"e2\",\"numbers\":1,\"points-charged\":3,\"balance-after\":44}", System.Text.Encoding.UTF8, "application/json")
+                });
+
+            var result = client.Send("9655" + 1.ToString("D7"), "Plain credit test (mocked)");
+
+            Assert.Equal(3.0, result.PointsCharged);
+            Assert.Equal(44.0, result.BalanceAfter);
+        }
+
         [Fact]
         public void Send_InvalidNumber_LocalRejection()
         {
