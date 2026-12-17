@@ -137,7 +137,10 @@ namespace KwtSMS
             var testModeStr = GetVar("KWTSMS_TEST_MODE", "0");
             var logFile = GetVar("KWTSMS_LOG_FILE", "kwtsms.log");
 
-            var testMode = testModeStr == "1" || testModeStr.Equals("true", StringComparison.OrdinalIgnoreCase);
+            // Same values as the other kwtSMS libraries: 1, true, yes, on, any case.
+            var tm = testModeStr.Trim();
+            var testMode = tm == "1" || tm.Equals("true", StringComparison.OrdinalIgnoreCase)
+                || tm.Equals("yes", StringComparison.OrdinalIgnoreCase) || tm.Equals("on", StringComparison.OrdinalIgnoreCase);
 
             return new KwtSmsClient(username, password, senderId, testMode, logFile);
         }

@@ -87,7 +87,7 @@ Create a `.env` file in your project root:
 KWTSMS_USERNAME=csharp_username
 KWTSMS_PASSWORD=csharp_password
 KWTSMS_SENDER_ID=YOUR-SENDERID   # Use KWT-SMS for testing only
-KWTSMS_TEST_MODE=1                # 1 or true (any case) = test mode; any other value or unset = live
+KWTSMS_TEST_MODE=1                # 1, true, yes or on (any case, spaces ignored) = test mode; any other value or unset = live
 KWTSMS_LOG_FILE=kwtsms.log        # or "" to disable
 ```
 
