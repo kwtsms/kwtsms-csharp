@@ -50,7 +50,7 @@ Versions 0.4.0, 0.5.0 and 0.6.0 below were never published to NuGet (the latest 
 ## [0.4.0] - 2026-03-13
 
 ### Removed
-- Built-in CLI, replaced by the standalone [kwtsms-cli](https://github.com/boxlinknet/kwtsms-cli).
+- Built-in CLI, replaced by the standalone [kwtsms-cli](https://github.com/kwtsms/kwtsms-cli).
 
 ---
 
