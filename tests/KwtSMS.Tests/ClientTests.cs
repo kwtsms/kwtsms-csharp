@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using System.Linq; // 2026-11-05 08:23 +03: SequenceEqual in the mocked bulk test, int-testnumber.
+using System.Linq; // SequenceEqual in the mocked bulk test.
 using System.Net;
 using System.Net.Http;
 using System.Text.Json;
@@ -113,9 +113,9 @@ namespace KwtSMS.Tests
         }
 
         // ── Send tests ──
-        // 2026-11-05 08:23 +03: Send/Validate tests take the number from KWTSMS_TEST_NUMBER
+        // Send/Validate tests take the number from KWTSMS_TEST_NUMBER
         // (TestNumber, skip when unset); response echoes use TestNumber.Placeholder; the live
-        // 250-number bulk test is replaced by Send_Bulk250_BatchesInto200And50 below, int-testnumber.
+        // 250-number bulk test is replaced by Send_Bulk250_BatchesInto200And50 below.
 
         [SkippableFact]
         public void Send_Success()
@@ -148,7 +148,7 @@ namespace KwtSMS.Tests
             Assert.Equal(149.0, client.CachedBalance);
         }
 
-        // 2026-12-03 21:55 +03: offline check that a decimal points-charged is kept, not truncated (#2172)
+        // offline check that a decimal points-charged is kept, not truncated
         [Fact]
         public void Send_DecimalPointsCharged_Kept()
         {
@@ -164,6 +164,55 @@ namespace KwtSMS.Tests
 
             Assert.Equal("OK", result.Result);
             Assert.Equal(1.5, result.PointsCharged);
+        }
+
+        // prefer *-exact credit fields
+        [Fact]
+        public void Verify_ExactCreditsWin()
+        {
+            var client = CreateClientWithMock(req => new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent("{\"result\":\"OK\",\"available\":44,\"purchased\":0,\"available-exact\":44.5,\"purchased-exact\":0}", System.Text.Encoding.UTF8, "application/json")
+                });
+
+            var (ok, balance, error) = client.Verify();
+
+            Assert.True(ok);
+            Assert.Equal(44.5, balance);
+            Assert.Equal(44.5, client.CachedBalance);
+            Assert.Equal(0.0, client.CachedPurchased);
+        }
+
+        // prefer *-exact credit fields
+        [Fact]
+        public void Send_ExactCreditsWin()
+        {
+            var client = CreateClientWithMock(req => new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent("{\"result\":\"OK\",\"msg-id\":\"e1\",\"numbers\":1,\"points-charged\":3,\"balance-after\":44,\"points-charged-exact\":2.5,\"balance-after-exact\":44.5}", System.Text.Encoding.UTF8, "application/json")
+                });
+
+            var result = client.Send("9655" + 1.ToString("D7"), "Exact credit test (mocked)");
+
+            Assert.Equal("OK", result.Result);
+            Assert.Equal(2.5, result.PointsCharged);
+            Assert.Equal(44.5, result.BalanceAfter);
+            Assert.Equal(44.5, client.CachedBalance);
+        }
+
+        // prefer *-exact credit fields
+        [Fact]
+        public void Send_NoExactKeys_Unchanged()
+        {
+            var client = CreateClientWithMock(req => new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent("{\"result\":\"OK\",\"msg-id\":\"e2\",\"numbers\":1,\"points-charged\":3,\"balance-after\":44}", System.Text.Encoding.UTF8, "application/json")
+                });
+
+            var result = client.Send("9655" + 1.ToString("D7"), "Plain credit test (mocked)");
+
+            Assert.Equal(3.0, result.PointsCharged);
+            Assert.Equal(44.0, result.BalanceAfter);
         }
 
         [Fact]
@@ -285,7 +334,7 @@ namespace KwtSMS.Tests
             Assert.Equal("ERROR", result.Result);
             Assert.Equal("ERR028", result.Code);
             Assert.NotNull(result.Action);
-            // 2026-10-22 15:36 +03: ERR028 action no longer states a fixed 15 s window.
+            // ERR028 action no longer states a fixed 15 s window.
             Assert.Contains("too soon", result.Action);
         }
 
@@ -529,8 +578,8 @@ namespace KwtSMS.Tests
 
         // ── Bulk send (mocked) ──
 
-        // 2026-11-05 08:23 +03: offline replacement for the removed live 250-number bulk test.
-        // Numbers are generated here and only ever reach the mock handler, int-testnumber.
+        // offline replacement for the removed live 250-number bulk test.
+        // Numbers are generated here and only ever reach the mock handler.
         [Fact]
         public void Send_Bulk250_BatchesInto200And50()
         {
@@ -575,7 +624,7 @@ namespace KwtSMS.Tests
             Assert.Equal(750.0, client.CachedBalance);
         }
 
-        // 2026-11-05 14:16 +03: User-Agent identifies the library and the calling app (#939).
+        // User-Agent identifies the library and the calling app.
 
         [Fact]
         public void UserAgent_DefaultIsLibraryToken()

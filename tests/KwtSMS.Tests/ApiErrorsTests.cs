@@ -120,7 +120,7 @@ namespace KwtSMS.Tests
 
             var enriched = ApiErrors.EnrichError(data);
 
-            // 2026-10-22 15:36 +03: ERR028 action no longer states a fixed 15 s window.
+            // ERR028 action no longer states a fixed 15 s window.
             Assert.Contains("too soon", enriched["action"]?.ToString());
         }
 
@@ -185,6 +185,7 @@ namespace KwtSMS.Tests
                 "ERR019", "ERR020", "ERR021", "ERR022", "ERR023",
                 "ERR024", "ERR025", "ERR026", "ERR027", "ERR028",
                 "ERR029", "ERR030", "ERR031", "ERR032", "ERR033",
+                "ERR034", "ERR035", "ERR036", "ERR037",
                 "ERR_INVALID_INPUT"
             };
 

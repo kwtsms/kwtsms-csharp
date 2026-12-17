@@ -49,7 +49,7 @@ dotnet add package KwtSMS
 Or add to your `.csproj`:
 
 ```xml
-<PackageReference Include="KwtSMS" Version="0.7.0" />
+<PackageReference Include="KwtSMS" Version="0.8.0" />
 ```
 
 ## Install
@@ -87,7 +87,7 @@ Create a `.env` file in your project root:
 KWTSMS_USERNAME=csharp_username
 KWTSMS_PASSWORD=csharp_password
 KWTSMS_SENDER_ID=YOUR-SENDERID   # Use KWT-SMS for testing only
-KWTSMS_TEST_MODE=1                # 1=test (safe), 0=live
+KWTSMS_TEST_MODE=1                # 1, true, yes or on (any case, spaces ignored) = test mode; any other value or unset = live
 KWTSMS_LOG_FILE=kwtsms.log        # or "" to disable
 ```
 
@@ -254,7 +254,7 @@ personal or customer data. Pass your own product token as the sixth constructor 
 
 ```csharp
 var sms = new KwtSmsClient(user, pass, "MY-SENDER", false, "kwtsms.log", "my-shop/2.1.0");
-// User-Agent: my-shop/2.1.0 kwtsms-csharp/0.7.0
+// User-Agent: my-shop/2.1.0 kwtsms-csharp/0.8.0
 ```
 
 ## Error Handling

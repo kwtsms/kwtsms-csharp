@@ -24,17 +24,17 @@ namespace KwtSMS
         /// Library version, sent in the User-Agent. Read from the assembly, which the build stamps with the
         /// csproj &lt;Version&gt; (the "+commit" suffix the SDK may add is dropped).
         /// </summary>
-        // 2026-11-05 14:15 +03: added so kwtSMS can count accounts per integration (#939).
+        // added so kwtSMS can count accounts per integration.
         public static readonly string Version = ReadAssemblyVersion();
 
-        // 2026-11-05 14:15 +03: User-Agent sent on every API call, "[app token ]kwtsms-csharp/<version>" (#939).
+        // User-Agent sent on every API call, "[app token ]kwtsms-csharp/<version>".
         private readonly string _userAgent;
 
         private readonly object _balanceLock = new object();
         private double? _cachedBalance;
         private double? _cachedPurchased;
 
-        // 2026-10-22 15:36 +03: testMode doc corrected, test sends hold credits until deleted from the queue.
+        // testMode doc corrected, test sends hold credits until deleted from the queue.
         /// <summary>
         /// Create a new kwtSMS client.
         /// </summary>
@@ -62,7 +62,7 @@ namespace KwtSMS
         /// <param name="testMode">When true, messages queue but are not delivered (credits held until deleted from the Sending Queue).</param>
         /// <param name="logFile">JSONL log file path. Empty string to disable logging.</param>
         /// <param name="appName">Product token of the calling app or plugin, e.g. "kwtsms-wordpress/3.5.2", sent before the library token.</param>
-        // 2026-11-05 14:15 +03: new overload (the 5-argument constructor keeps its binary signature), #939.
+        // new overload (the 5-argument constructor keeps its binary signature).
         public KwtSmsClient(
             string username,
             string password,
@@ -80,7 +80,7 @@ namespace KwtSMS
         }
 
         /// <summary>The User-Agent this client sends: "[app token ]kwtsms-csharp/&lt;Version&gt;".</summary>
-        // 2026-11-05 14:15 +03: added for per-integration counts (#939).
+        // added for per-integration counts.
         public string UserAgent => _userAgent;
 
         /// <summary>
@@ -89,7 +89,7 @@ namespace KwtSMS
         /// trimmed, and it is cut to 64 characters. Non-ASCII characters are dropped too: .NET refuses to send a
         /// header with them, which would fail every request. Empty gives the library token only.
         /// </summary>
-        // 2026-11-05 14:15 +03: added for per-integration counts (#939).
+        // added for per-integration counts.
         public static string BuildUserAgent(string? appName = "")
         {
             var sb = new StringBuilder();
@@ -137,7 +137,10 @@ namespace KwtSMS
             var testModeStr = GetVar("KWTSMS_TEST_MODE", "0");
             var logFile = GetVar("KWTSMS_LOG_FILE", "kwtsms.log");
 
-            var testMode = testModeStr == "1" || testModeStr.Equals("true", StringComparison.OrdinalIgnoreCase);
+            // Same values as the other kwtSMS libraries: 1, true, yes, on, any case.
+            var tm = testModeStr.Trim();
+            var testMode = tm == "1" || tm.Equals("true", StringComparison.OrdinalIgnoreCase)
+                || tm.Equals("yes", StringComparison.OrdinalIgnoreCase) || tm.Equals("on", StringComparison.OrdinalIgnoreCase);
 
             return new KwtSmsClient(username, password, senderId, testMode, logFile);
         }
@@ -358,7 +361,7 @@ namespace KwtSMS
                 {
                     sendResult.MsgId = response.ContainsKey("msg-id") ? response["msg-id"]?.ToString() : null;
                     sendResult.Numbers = GetInt(response, "numbers");
-                    // 2026-12-03 21:55 +03: PointsCharged int? -> double?, keep decimal credits (#2172)
+                    // PointsCharged int? -> double?, keep decimal credits
                     sendResult.PointsCharged = GetDouble(response, "points-charged");
                     sendResult.BalanceAfter = GetDouble(response, "balance-after");
                     sendResult.UnixTimestamp = GetLong(response, "unix-timestamp");
@@ -389,7 +392,7 @@ namespace KwtSMS
             }
         }
 
-        // 2026-10-22 15:36 +03: retry off by default and wait is a parameter (default 10 s), was a hardcoded 16 s; ERR028 is opt-in with a per-account window.
+        // retry off by default and wait is a parameter (default 10 s), was a hardcoded 16 s; ERR028 is opt-in with a per-account window.
         /// <summary>
         /// Send SMS with optional retry on ERR028 (duplicate SMS protection).
         /// Retry is off by default (maxRetries = 0): ERR028 is returned like any other error.
@@ -414,7 +417,7 @@ namespace KwtSMS
             for (int attempt = 0; attempt < maxRetries; attempt++)
             {
                 if (result.Code != "ERR028") break;
-                // 2026-10-22 15:36 +03: wait the caller's window, not a fixed 16 s.
+                // wait the caller's window, not a fixed 16 s.
                 Thread.Sleep(waitSeconds * 1000);
                 result = Send(mobile, message, sender);
             }
@@ -707,7 +710,7 @@ namespace KwtSMS
             var msgIds = new List<string>();
             var errors = new List<Dictionary<string, object?>>();
             int totalNumbers = 0;
-            double totalPoints = 0; // 2026-12-03 21:55 +03: double, keep decimal credits (#2172)
+            double totalPoints = 0; // double, keep decimal credits
             double? lastBalance = null;
 
             for (int batchIdx = 0; batchIdx < batches.Count; batchIdx++)
@@ -724,7 +727,7 @@ namespace KwtSMS
                         msgIds.Add(batchResult["msg-id"]?.ToString() ?? "");
 
                     totalNumbers += GetIntFromDict(batchResult, "numbers");
-                    totalPoints += GetDoubleFromDict(batchResult, "points-charged") ?? 0; // 2026-12-03 21:55 +03: keep decimals (#2172)
+                    totalPoints += GetDoubleFromDict(batchResult, "points-charged") ?? 0; // keep decimals
 
                     var bal = GetDoubleFromDict(batchResult, "balance-after");
                     if (bal.HasValue) lastBalance = bal;

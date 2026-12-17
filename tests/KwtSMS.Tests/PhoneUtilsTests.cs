@@ -8,9 +8,9 @@ namespace KwtSMS.Tests
     {
         // ── NormalizePhone ──
 
-        // 2026-11-05 08:23 +03: Kuwait number tests read KWTSMS_TEST_NUMBER through TestNumber
+        // Kuwait number tests read KWTSMS_TEST_NUMBER through TestNumber
         // (skip when unset); variants are built at runtime and passed by kind so test names
-        // and failure messages never show a number. Replaces the hardcoded sample, int-testnumber.
+        // and failure messages never show a number. Replaces the hardcoded sample.
         [SkippableTheory]
         [InlineData("plain")]
         [InlineData("plus")]
@@ -70,7 +70,7 @@ namespace KwtSMS.Tests
 
         // ── ValidatePhoneInput ──
 
-        // 2026-11-05 08:23 +03: valid Kuwait inputs built from KWTSMS_TEST_NUMBER, int-testnumber.
+        // valid Kuwait inputs built from KWTSMS_TEST_NUMBER.
         [SkippableTheory]
         [InlineData("plain")]
         [InlineData("plus")]
