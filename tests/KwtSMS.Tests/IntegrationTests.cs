@@ -6,7 +6,7 @@ using KwtSMS;
 
 namespace KwtSMS.Tests
 {
-    // 2026-10-22 15:36 +03: summary corrected, test sends hold credits until deleted from the queue.
+    // summary corrected, test sends hold credits until deleted from the queue.
     /// <summary>
     /// Real API integration tests. Skipped if CSHARP_USERNAME / CSHARP_PASSWORD are not set.
     /// Always uses test_mode=true (not delivered; delete the queued test messages from the Sending Queue to release their held credits).
@@ -35,7 +35,7 @@ namespace KwtSMS.Tests
                 "CSHARP_USERNAME / CSHARP_PASSWORD not set");
         }
 
-        // 2026-11-05 08:23 +03: live sends go only to KWTSMS_TEST_NUMBER (skip when unset), int-testnumber.
+        // live sends go only to KWTSMS_TEST_NUMBER (skip when unset).
         private static string Number() => TestNumber.Get();
 
         // ── Verify ──
@@ -53,7 +53,7 @@ namespace KwtSMS.Tests
             Assert.True(balance >= 0, $"Balance should be non-negative, got {balance}");
         }
 
-        // 2026-11-07 00:03 +03: wrong-credential test mocked; live failed logins trip the security log (task neg-auth-tests).
+        // wrong-credential test mocked; live failed logins trip the security log.
         // Integration_Verify_WrongCredentials removed: covered offline by ClientTests.Verify_WrongCredentials (mocked ERR003).
 
         // ── Balance ──
@@ -228,8 +228,8 @@ namespace KwtSMS.Tests
             Assert.Null(result.Error);
         }
 
-        // 2026-11-05 08:23 +03: the live 250-number bulk test was removed (it sent to a generated
+        // the live 250-number bulk test was removed (it sent to a generated
         // number range); ClientTests.Send_Bulk250_BatchesInto200And50 covers the 200 + 50 batching
-        // offline, int-testnumber.
+        // offline.
     }
 }

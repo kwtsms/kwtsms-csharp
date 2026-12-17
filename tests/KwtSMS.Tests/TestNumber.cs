@@ -1,6 +1,4 @@
 // FILE:      tests/KwtSMS.Tests/TestNumber.cs
-// CREATED:   2026-11-05 08:23 +03
-// TASK:      int-testnumber (Boss 2026-11-05 00:33)
 // AUTHOR:    M Alhassoun
 // WHAT:      Shared test helper: the test phone number and its format variants.
 // WHY:       Tests must not hardcode a phone number. The number comes from the

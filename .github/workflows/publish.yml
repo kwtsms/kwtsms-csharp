@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
-      # 2026-11-06 17:48 +03: OIDC token for NuGet Trusted Publishing (policy kwtsms-csharp-github), no stored API key.
+      # OIDC token for NuGet Trusted Publishing (policy kwtsms-csharp-github), no stored API key.
       id-token: write
 
     steps:
@@ -35,7 +35,7 @@ jobs:
         run: dotnet build --configuration Release --no-restore
 
       - name: Run tests
-        # 2026-11-05 08:23 +03: tests that need a phone number read it from this secret and skip when unset, int-testnumber.
+        # tests that need a phone number read it from this secret and skip when unset.
         env:
           KWTSMS_TEST_NUMBER: ${{ secrets.KWTSMS_TEST_NUMBER }}
         run: dotnet test --configuration Release --no-build --filter "Category!=Integration"
@@ -47,7 +47,7 @@ jobs:
       - name: Pack
         run: dotnet pack src/KwtSMS/KwtSMS.csproj --configuration Release --no-build -p:PackageVersion=${{ steps.version.outputs.VERSION }} --output ./nupkgs
 
-      # 2026-11-06 17:48 +03: Trusted Publishing: a short-lived key from GitHub OIDC replaces the expired NUGET_API_KEY secret.
+      # Trusted Publishing: a short-lived key from GitHub OIDC replaces the expired NUGET_API_KEY secret.
       - name: NuGet login (Trusted Publishing)
         id: nuget-login
         uses: NuGet/login@v1

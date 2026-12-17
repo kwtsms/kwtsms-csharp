@@ -47,7 +47,7 @@ namespace KwtSMS
                 request.Content = content;
                 request.Headers.Accept.Clear();
                 request.Headers.Accept.Add(new System.Net.Http.Headers.MediaTypeWithQualityHeaderValue("application/json"));
-                // 2026-11-05 14:15 +03: "kwtsms-csharp/<version>", prefixed by the app token when given (#939).
+                // "kwtsms-csharp/<version>", prefixed by the app token when given.
                 // Without validation: "a:b" style tokens are fine on the wire but rejected by ProductInfoHeaderValue.
                 request.Headers.TryAddWithoutValidation("User-Agent", userAgent.Length > 0 ? userAgent : KwtSmsClient.BuildUserAgent());
 
@@ -81,7 +81,7 @@ namespace KwtSMS
                 }
 
                 Logger.WriteLog(logFile, endpoint, payload, response, ok, errorMsg);
-                PreferExactCredits(response); // 2026-12-09 15:37 +03: prefer *-exact credit fields (#2172)
+                PreferExactCredits(response); // prefer *-exact credit fields
                 return response;
             }
             catch (TaskCanceledException)
@@ -127,7 +127,7 @@ namespace KwtSMS
 
         /// <summary>
         /// Sets each plain credit key to its *-exact value when that is numeric; the *-exact keys stay.
-        /// 2026-12-09 15:37 +03: prefer *-exact credit fields (#2172)
+        /// prefer *-exact credit fields
         /// </summary>
         internal static void PreferExactCredits(Dictionary<string, object?> dict)
         {
