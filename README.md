@@ -49,7 +49,7 @@ dotnet add package KwtSMS
 Or add to your `.csproj`:
 
 ```xml
-<PackageReference Include="KwtSMS" Version="0.8.1" />
+<PackageReference Include="KwtSMS" Version="0.9.0" />
 ```
 
 ## Install
@@ -144,6 +144,20 @@ var result = sms.SendWithRetry("965XXXXXXXX", "OTP: 123456", maxRetries: 3, wait
 ```
 
 ERR028 only happens when Duplicate SMS protection is enabled in your account's API settings. When it is on and any number in the request was sent the same message within the account's window (10 seconds by default, configurable per account), the whole request is rejected with ERR028 and nothing is charged.
+
+### Unknown outcome and client reference
+
+- If a send may have reached kwtSMS but the answer was lost (read timeout, connection reset, 5xx or non-JSON reply), the result has `Code == "UNKNOWN_OUTCOME"`. Check the Sending Queue or message reports in your account before you send again. It is never retried automatically. `NETWORK_ERROR` and `TIMEOUT` on a send mean the request never reached kwtSMS.
+- In a bulk send the next batch still goes out, and the lost batch is listed in `Errors` with `UNKNOWN_OUTCOME`. If no batch was accepted and at least one was lost, the result `Code` is `UNKNOWN_OUTCOME` too.
+- Optional `clientRef` (max 128 characters, at most 200 numbers per call, otherwise `ERR_INVALID_INPUT` and nothing is sent; kept in this `KwtSmsClient` instance only, never sent to the API): the same reference after an OK or unknown result returns that result and sends nothing; while the first send is running it returns `SEND_IN_PROGRESS`. An API error or network error does not keep the reference. Only the last 1000 references are remembered; older ones are dropped.
+
+```csharp
+var result = sms.Send("965XXXXXXXX", "Your OTP is: 123456", sender: null, clientRef: "order-1042-otp");
+if (result.Code == "UNKNOWN_OUTCOME")
+{
+    Console.WriteLine(result.Action); // check the account before you send again
+}
+```
 
 ### Check Balance
 
@@ -254,7 +268,7 @@ personal or customer data. Pass your own product token as the sixth constructor 
 
 ```csharp
 var sms = new KwtSmsClient(user, pass, "MY-SENDER", false, "", "my-shop/2.1.0");
-// User-Agent: my-shop/2.1.0 kwtsms-csharp/0.8.1
+// User-Agent: my-shop/2.1.0 kwtsms-csharp/0.9.0
 ```
 
 ## Error Handling
