@@ -49,7 +49,7 @@ dotnet add package KwtSMS
 Or add to your `.csproj`:
 
 ```xml
-<PackageReference Include="KwtSMS" Version="0.8.0" />
+<PackageReference Include="KwtSMS" Version="0.8.1" />
 ```
 
 ## Install
@@ -88,7 +88,7 @@ KWTSMS_USERNAME=csharp_username
 KWTSMS_PASSWORD=csharp_password
 KWTSMS_SENDER_ID=YOUR-SENDERID   # Use KWT-SMS for testing only
 KWTSMS_TEST_MODE=1                # 1, true, yes or on (any case, spaces ignored) = test mode; any other value or unset = live
-KWTSMS_LOG_FILE=kwtsms.log        # or "" to disable
+KWTSMS_LOG_FILE=
 ```
 
 Add `.env` to your `.gitignore`:
@@ -253,8 +253,8 @@ Every API request carries the User-Agent `kwtsms-csharp/<version>`: the library 
 personal or customer data. Pass your own product token as the sixth constructor argument to put it in front:
 
 ```csharp
-var sms = new KwtSmsClient(user, pass, "MY-SENDER", false, "kwtsms.log", "my-shop/2.1.0");
-// User-Agent: my-shop/2.1.0 kwtsms-csharp/0.8.0
+var sms = new KwtSmsClient(user, pass, "MY-SENDER", false, "", "my-shop/2.1.0");
+// User-Agent: my-shop/2.1.0 kwtsms-csharp/0.8.1
 ```
 
 ## Error Handling
@@ -435,6 +435,7 @@ dotnet test --filter "Category=Integration"
 - **ERR013 retry**: Queue-full errors are automatically retried up to 3 times with exponential backoff (30s / 60s / 120s).
 - **Error enrichment**: Every API error response includes an `Action` field with a developer-friendly fix hint.
 - **Credential masking**: Passwords are always masked as `***` in log files. Never exposed.
+- **Log file off by default**: No log file is written by default. To keep one, set `KWTSMS_LOG_FILE` or the log file argument to a full path outside any web folder: it holds phone numbers and message texts.
 - **No exceptions**: All public methods return structured results. They never throw on API errors.
 
 ## FAQ
