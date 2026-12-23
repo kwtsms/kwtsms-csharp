@@ -9,7 +9,8 @@ namespace KwtSMS
     /// </summary>
     public static class MessageUtils
     {
-        private static readonly Regex HtmlTagRegex = new Regex("<[^>]*>", RegexOptions.Compiled);
+        // A tag is "<" before a letter, "/" + letter, "!" or "?", so "1 < 2" is kept.
+        private static readonly Regex HtmlTagRegex = new Regex("<(?=[A-Za-z!?]|/[A-Za-z])[^>]*>", RegexOptions.Compiled);
 
         /// <summary>
         /// Clean SMS message text before sending.
@@ -23,7 +24,10 @@ namespace KwtSMS
         {
             if (string.IsNullOrEmpty(text)) return "";
 
-            var sb = new StringBuilder(text!.Length);
+            // CRLF and lone CR become LF
+            text = text!.Replace("\r\n", "\n").Replace('\r', '\n');
+
+            var sb = new StringBuilder(text.Length);
 
             // Process character by character using StringInfo to handle surrogate pairs
             int i = 0;
@@ -79,13 +83,20 @@ namespace KwtSMS
             }
 
             // 7. Strip HTML tags
-            var result = HtmlTagRegex.Replace(sb.ToString(), "");
+            // No tag can start after the last '>' (keeps the search linear)
+            var cleaned = sb.ToString();
+            var end = cleaned.LastIndexOf('>') + 1;
+            var result = HtmlTagRegex.Replace(cleaned.Substring(0, end), "") + cleaned.Substring(end);
 
             return result;
         }
 
         private static bool IsEmoji(int cp)
         {
+            // Watch and hourglass, media buttons and clocks, squares, star, circle
+            if ((cp >= 0x231A && cp <= 0x231B) || (cp >= 0x23E9 && cp <= 0x23FA)) return true;
+            if ((cp >= 0x25FD && cp <= 0x25FE) || (cp >= 0x2B1B && cp <= 0x2B1C)) return true;
+            if (cp == 0x2B50 || cp == 0x2B55) return true;
             // Mahjong tiles (U+1F000-U+1F02F)
             if (cp >= 0x1F000 && cp <= 0x1F02F) return true;
             // Playing cards (U+1F0A0-U+1F0FF)
@@ -139,6 +150,8 @@ namespace KwtSMS
         {
             return cp == 0x200E  // Left-to-right mark
                 || cp == 0x200F  // Right-to-left mark
+                || cp == 0x061C  // Arabic letter mark
+                || cp == 0x180E  // Mongolian vowel separator
                 || (cp >= 0x202A && cp <= 0x202E) // LRE, RLE, PDF, LRO, RLO
                 || (cp >= 0x2066 && cp <= 0x2069); // LRI, RLI, FSI, PDI
         }

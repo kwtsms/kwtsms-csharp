@@ -171,5 +171,22 @@ namespace KwtSMS.Tests
             var expected = "\u0645\u0631\u062D\u0628\u0627 123  bold";
             Assert.Equal(expected, MessageUtils.CleanMessage(input));
         }
+
+        [Theory]
+        [InlineData("1 < 2", "1 < 2")]
+        [InlineData("1<2", "1<2")]
+        [InlineData("price <5 KD", "price <5 KD")]
+        [InlineData("a < b > c", "a < b > c")]
+        [InlineData("x <> y", "x <> y")]
+        [InlineData("5 <6 and 7> 3", "5 <6 and 7> 3")]
+        [InlineData("<b>x</b>", "x")]
+        [InlineData("a<br/>b<!-- c -->", "ab")]
+        [InlineData("\u231A\u23F0\u2B50\u2B55\u2B1B\u25FD", "")]
+        [InlineData("a\r\nb\rc", "a\nb\nc")]
+        [InlineData("a\u061Cb\u180Ec\u0085d\u200Ee", "abcde")]
+        public void CleanMessage_TagsEmojiLineEndingsAndMarks(string input, string expected)
+        {
+            Assert.Equal(expected, MessageUtils.CleanMessage(input));
+        }
     }
 }

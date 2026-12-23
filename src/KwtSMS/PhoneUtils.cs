@@ -248,6 +248,20 @@ namespace KwtSMS
 
         // ── Input validation ──────────────────────────────────────────────────────
 
+        /// <summary>A decimal digit that is not ASCII, Arabic-Indic or Persian.</summary>
+        private static bool HasUnsupportedDigit(string text)
+        {
+            for (var i = 0; i < text.Length; i++)
+            {
+                var ch = text[i];
+                if (ch <= '9' || (ch >= '\u0660' && ch <= '\u0669') || (ch >= '\u06F0' && ch <= '\u06F9'))
+                    continue;
+                if (char.GetUnicodeCategory(text, i) == System.Globalization.UnicodeCategory.DecimalDigitNumber)
+                    return true;
+            }
+            return false;
+        }
+
         /// <summary>
         /// Validate a raw phone number input before sending to the API.
         /// Normalizes, checks E.164 length bounds, then validates against
@@ -264,6 +278,10 @@ namespace KwtSMS
 
             if (input.Contains("@"))
                 return new PhoneValidationResult { IsValid = false, Error = $"'{input}' is an email address, not a phone number", Normalized = "" };
+
+            // Dropping a digit of another script would change the number, so refuse it
+            if (HasUnsupportedDigit(input))
+                return new PhoneValidationResult { IsValid = false, Error = $"'{input}' contains digits that are not supported. Use 0-9 or Arabic digits", Normalized = "" };
 
             var normalized = NormalizePhone(input);
 
