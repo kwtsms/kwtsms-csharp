@@ -37,9 +37,16 @@ namespace KwtSMS
         private const int ClientRefMaxLength = 128;
         private const int ClientRefMaxEntries = 1000;
 
-        // Client reference memory: a null value means the first send is still running. Never sent to the API.
+        // What a reference was used for and what came of it. Result is null while the first send is running.
+        private sealed class RefEntry
+        {
+            internal byte[] Hash = Array.Empty<byte>();
+            internal SendResult? Result;
+        }
+
+        // Client reference memory. Never sent to the API.
         private readonly object _refsLock = new object();
-        private readonly Dictionary<string, SendResult?> _refs = new Dictionary<string, SendResult?>(StringComparer.Ordinal);
+        private readonly Dictionary<string, RefEntry> _refs = new Dictionary<string, RefEntry>(StringComparer.Ordinal);
         private readonly LinkedList<string> _refOrder = new LinkedList<string>();
 
         // testMode doc corrected, test sends hold credits until deleted from the queue.
@@ -406,7 +413,7 @@ namespace KwtSMS
 
                 if (clientRef != null)
                 {
-                    var early = RefBegin(clientRef);
+                    var early = RefBegin(clientRef, ContentHash(validNumbers, cleanedMessage, sender ?? _senderId));
                     if (early != null) return early;
                     claimed = true;
                 }
@@ -764,23 +771,52 @@ namespace KwtSMS
 
         #region Private helpers
 
+        // SHA-256 of one send. The order of the numbers does not matter; they are already unique.
+        private byte[] ContentHash(List<string> numbers, string message, string sender)
+        {
+            var sorted = numbers.OrderBy(n => n, StringComparer.Ordinal).ToArray();
+            // JSON keeps the fields apart.
+            var content = System.Text.Json.JsonSerializer.Serialize(new object[] { sorted, message, sender, _testMode });
+            using var sha = System.Security.Cryptography.SHA256.Create();
+            return sha.ComputeHash(Encoding.UTF8.GetBytes(content));
+        }
+
         // Claims a reference. Returns a result to hand back (nothing is sent), or null to go ahead.
-        private SendResult? RefBegin(string clientRef)
+        private SendResult? RefBegin(string clientRef, byte[] hash)
         {
             lock (_refsLock)
             {
-                if (!_refs.TryGetValue(clientRef, out var stored))
+                if (!_refs.TryGetValue(clientRef, out var entry))
                 {
-                    _refs[clientRef] = null;
+                    _refs[clientRef] = new RefEntry { Hash = hash };
                     _refOrder.AddLast(clientRef);
-                    while (_refOrder.Count > ClientRefMaxEntries)
+                    // Drop the oldest finished ones; a running send keeps its reference.
+                    var node = _refOrder.First;
+                    while (_refOrder.Count > ClientRefMaxEntries && node != null)
                     {
-                        _refs.Remove(_refOrder.First!.Value);
-                        _refOrder.RemoveFirst();
+                        var next = node.Next;
+                        if (_refs[node.Value].Result != null)
+                        {
+                            _refs.Remove(node.Value);
+                            _refOrder.Remove(node);
+                        }
+                        node = next;
                     }
                     return null;
                 }
 
+                if (!entry.Hash.SequenceEqual(hash))
+                {
+                    return new SendResult
+                    {
+                        Result = "ERROR",
+                        Code = "REFERENCE_REUSED",
+                        Description = "This client reference was already used for a different message.",
+                        Action = "Use a new reference for each new message."
+                    };
+                }
+
+                var stored = entry.Result;
                 if (stored == null)
                 {
                     return new SendResult
@@ -813,7 +849,7 @@ namespace KwtSMS
                 {
                     var stored = result.Copy();
                     stored.Invalid = null;
-                    _refs[clientRef] = stored;
+                    _refs[clientRef].Result = stored;
                 }
                 else
                 {

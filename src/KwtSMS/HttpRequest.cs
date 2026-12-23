@@ -15,7 +15,8 @@ namespace KwtSMS
     /// </summary>
     internal static class HttpRequest
     {
-        private static HttpClient _client = new HttpClient
+        // A followed redirect would repeat the request; a send must go out once.
+        private static HttpClient _client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false })
         {
             Timeout = TimeSpan.FromSeconds(15)
         };
@@ -75,6 +76,7 @@ namespace KwtSMS
 
             var apiError = result.ToString() == "ERROR" &&
                            (code?.ToString() ?? "").StartsWith("ERR", StringComparison.Ordinal);
+            if (status >= 300 && status < 400 && !apiError) return $"HTTP {status}: redirect not followed";
             return status >= 500 && !apiError ? $"HTTP {status}: server error" : null;
         }
 

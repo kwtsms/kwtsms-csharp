@@ -360,6 +360,87 @@ namespace KwtSMS.Tests
             Assert.Equal(1002, server.Requests);
         }
 
+        [Theory]
+        [InlineData(302)]
+        [InlineData(303)]
+        [InlineData(307)]
+        [InlineData(308)]
+        public void Redirect_Is_Unknown_And_Is_Not_Followed(int status)
+        {
+            // The client the library ships with, not the one the other tests install.
+            HttpRequest.Client = _originalClient;
+            var server = Serve(n => n == 1
+                ? $"HTTP/1.1 {status} X\r\nLocation: /again\r\nContent-Length: 0\r\n\r\n"
+                : Http(Ok));
+
+            AssertUnknown(Client().Send(Number, "Hello"));
+            Assert.Equal(1, server.Requests);
+        }
+
+        private static void AssertReused(SendResult result)
+        {
+            Assert.Equal("REFERENCE_REUSED", result.Code);
+            Assert.Equal("This client reference was already used for a different message.", result.Description);
+            Assert.Equal("Use a new reference for each new message.", result.Action);
+        }
+
+        [Fact]
+        public void Finished_Reference_With_Other_Content_Is_Refused()
+        {
+            var server = Serve(n => n == 1 ? Http(Ok) : null);
+            var client = Client();
+
+            Assert.Equal("OK", client.Send(Number, "Hello", null, "a").Result);
+            AssertReused(client.Send(Number, "Another code", null, "a"));
+            AssertReused(client.Send("99900000002", "Hello", null, "a"));
+            AssertReused(client.Send(Number, "Hello", "OTHER", "a"));
+            // The refusals left the first result in place.
+            Assert.True(client.Send(Number, "Hello", null, "a").AlreadySent);
+            Assert.Equal(1, server.Requests);
+
+            // The same holds for a reference with an unknown outcome.
+            AssertUnknown(client.Send(Number, "Hello", null, "b"));
+            AssertReused(client.Send(Number, "Another code", null, "b"));
+            Assert.Equal(2, server.Requests);
+        }
+
+        [Fact]
+        public void Number_Order_And_Duplicates_Are_The_Same_Content()
+        {
+            var server = Serve(_ => Http(Ok));
+            var client = Client();
+
+            client.Send(new[] { Number, "99900000002" }, "Hello", null, "a");
+            Assert.True(client.Send(new[] { "99900000002", "+" + Number, "99900000002" }, "Hello", null, "a").AlreadySent);
+            AssertReused(client.Send(Number, "Hello", null, "a"));
+            Assert.Equal(1, server.Requests);
+        }
+
+        [Fact]
+        public async Task Running_Reference_Is_Compared_And_Never_Dropped()
+        {
+            Use(new HttpClient(new HttpClientHandler { UseProxy = false }) { Timeout = TimeSpan.FromSeconds(120) });
+            using var release = new ManualResetEventSlim();
+            var server = Serve(n => { if (n == 1) release.Wait(120000); return Http(Ok); });
+            var client = Client();
+
+            var first = Task.Run(() => client.Send(Number, "Hello", null, "a"));
+            Assert.True(SpinWait.SpinUntil(() => server.Requests == 1, 5000));
+            try
+            {
+                AssertReused(client.Send(Number, "Another code", null, "a"));
+                for (var i = 0; i < 1000; i++) client.Send(Number, "Hello", null, "r" + i);
+                Assert.Equal("SEND_IN_PROGRESS", client.Send(Number, "Hello", null, "a").Code);
+                // The oldest finished reference made room instead.
+                Assert.False(client.Send(Number, "Hello", null, "r0").AlreadySent);
+            }
+            finally
+            {
+                release.Set();
+            }
+            Assert.Equal("OK", (await first).Result);
+        }
+
         private static string[] Numbers(int count) =>
             Enumerable.Range(0, count).Select(i => (99900000001L + i).ToString()).ToArray();
 
