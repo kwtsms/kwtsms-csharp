@@ -76,7 +76,7 @@ namespace KwtSMS
 
             var apiError = result.ToString() == "ERROR" &&
                            (code?.ToString() ?? "").StartsWith("ERR", StringComparison.Ordinal);
-            if (status >= 300 && status < 400 && !apiError) return $"HTTP {status}: redirect not followed";
+            if (status >= 300 && status < 400) return $"HTTP {status}: redirect not followed";
             return status >= 500 && !apiError ? $"HTTP {status}: server error" : null;
         }
 

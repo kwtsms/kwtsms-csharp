@@ -377,6 +377,21 @@ namespace KwtSMS.Tests
             Assert.Equal(1, server.Requests);
         }
 
+        [Theory]
+        [InlineData(300, "{\"result\":\"ERROR\",\"code\":\"ERR010\",\"description\":\"x\"}")]
+        [InlineData(307, "{\"result\":\"ERROR\",\"code\":\"ERR010\",\"description\":\"x\"}")]
+        [InlineData(307, "{\"result\":\"OK\",\"msg-id\":\"m1\",\"numbers\":1,\"points-charged\":1,\"balance-after\":9}")]
+        [InlineData(200, "{\"result\":null,\"code\":\"ERR010\"}")]
+        [InlineData(500, "{\"result\":null,\"code\":\"ERR010\"}")]
+        [InlineData(200, "{\"result\":null}")]
+        [InlineData(500, "{\"result\":\"OK\",\"msg-id\":\"m1\",\"numbers\":1,\"points-charged\":1,\"balance-after\":9}")]
+        [InlineData(503, "{\"result\":\"ERROR\",\"code\":\"X1\"}")]
+        public void Reply_That_Is_No_Verdict_Is_Unknown(int status, string body)
+        {
+            Serve(_ => Http(body, status));
+            AssertUnknown(Client().Send(Number, "Hello"));
+        }
+
         private static void AssertReused(SendResult result)
         {
             Assert.Equal("REFERENCE_REUSED", result.Code);
