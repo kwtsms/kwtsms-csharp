@@ -1,6 +1,5 @@
 using System;
 using System.Text;
-using System.Text.RegularExpressions;
 
 namespace KwtSMS
 {
@@ -9,9 +8,6 @@ namespace KwtSMS
     /// </summary>
     public static class MessageUtils
     {
-        // A tag is "<" before a letter, "/" + letter, "!" or "?", so "1 < 2" is kept.
-        private static readonly Regex HtmlTagRegex = new Regex("<(?=[A-Za-z!?]|/[A-Za-z])[^>]*>", RegexOptions.Compiled);
-
         /// <summary>
         /// Clean SMS message text before sending.
         /// Strips emojis, hidden control characters, HTML tags, and converts Arabic digits to Latin.
@@ -83,12 +79,38 @@ namespace KwtSMS
             }
 
             // 7. Strip HTML tags
-            // No tag can start after the last '>' (keeps the search linear)
-            var cleaned = sb.ToString();
-            var end = cleaned.LastIndexOf('>') + 1;
-            var result = HtmlTagRegex.Replace(cleaned.Substring(0, end), "") + cleaned.Substring(end);
+            return StripHtmlTags(sb.ToString());
+        }
 
-            return result;
+        // Removes HTML tags in one pass.
+        // "<" opens a tag before a letter, "/" + letter, "!" or "?", so "1 < 2" is kept.
+        // Checked at every ">" on the text kept so far, so removing one tag cannot leave another.
+        private static string StripHtmlTags(string text)
+        {
+            var output = new StringBuilder(text.Length);
+            int start = -1; // position in output of the first open tag
+            foreach (char c in text)
+            {
+                if (c == '>' && start >= 0)
+                {
+                    output.Length = start;
+                    start = -1;
+                    continue;
+                }
+                output.Append(c);
+                int n = output.Length;
+                if (start >= 0 || n < 2) continue;
+                bool letter = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
+                if ((letter || c == '!' || c == '?') && output[n - 2] == '<')
+                {
+                    start = n - 2;
+                }
+                else if (letter && n > 2 && output[n - 2] == '/' && output[n - 3] == '<')
+                {
+                    start = n - 3;
+                }
+            }
+            return output.ToString();
         }
 
         private static bool IsEmoji(int cp)

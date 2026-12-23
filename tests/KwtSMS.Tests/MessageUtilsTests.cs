@@ -174,6 +174,9 @@ namespace KwtSMS.Tests
 
         [Theory]
         [InlineData("1 < 2", "1 < 2")]
+        [InlineData("<<x>a href=http://e.example>", "")]
+        [InlineData("<\u200bb>hi", "hi")]
+        [InlineData("</<b>b>q", "q")]
         [InlineData("1<2", "1<2")]
         [InlineData("price <5 KD", "price <5 KD")]
         [InlineData("a < b > c", "a < b > c")]
