@@ -35,7 +35,7 @@ namespace KwtSMS
     /// </summary>
     public class SendResult
     {
-        /// <summary>"OK" or "ERROR".</summary>
+        /// <summary>"OK" or "ERROR" ("PARTIAL" for a bulk send with some failed batches).</summary>
         public string Result { get; set; } = "";
 
         /// <summary>Message ID for status checks and delivery reports.</summary>
@@ -63,8 +63,46 @@ namespace KwtSMS
         /// <summary>Developer-friendly action guidance.</summary>
         public string? Action { get; set; }
 
+        /// <summary>Numbers that got no SMS and cost nothing because their owner blocked them. Null when none.</summary>
+        public List<string>? BlockedNumbers { get; set; }
+
         /// <summary>Numbers that failed local validation.</summary>
         public List<InvalidEntry>? Invalid { get; set; }
+
+        /// <summary>Failed batches of a bulk send (over 200 numbers), null when none failed.</summary>
+        public List<BatchError>? Errors { get; set; }
+
+        /// <summary>True when this is the stored OK result of an earlier send with the same clientRef.</summary>
+        public bool AlreadySent { get; set; }
+
+        /// <summary>Set together with AlreadySent.</summary>
+        public string? Note { get; set; }
+
+        internal SendResult Copy()
+        {
+            return (SendResult)MemberwiseClone();
+        }
+    }
+
+    /// <summary>
+    /// One failed batch of a bulk send.
+    /// </summary>
+    public class BatchError
+    {
+        /// <summary>Batch number, starting at 1.</summary>
+        public int Batch { get; set; }
+
+        /// <summary>The numbers in this batch.</summary>
+        public List<string> Numbers { get; set; } = new List<string>();
+
+        /// <summary>Error code, for example "ERR010" or "UNKNOWN_OUTCOME".</summary>
+        public string? Code { get; set; }
+
+        /// <summary>Error description.</summary>
+        public string? Description { get; set; }
+
+        /// <summary>Developer-friendly action guidance.</summary>
+        public string? Action { get; set; }
     }
 
     /// <summary>

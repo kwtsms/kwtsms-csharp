@@ -1,6 +1,5 @@
 using System;
 using System.Text;
-using System.Text.RegularExpressions;
 
 namespace KwtSMS
 {
@@ -9,8 +8,6 @@ namespace KwtSMS
     /// </summary>
     public static class MessageUtils
     {
-        private static readonly Regex HtmlTagRegex = new Regex("<[^>]*>", RegexOptions.Compiled);
-
         /// <summary>
         /// Clean SMS message text before sending.
         /// Strips emojis, hidden control characters, HTML tags, and converts Arabic digits to Latin.
@@ -23,7 +20,10 @@ namespace KwtSMS
         {
             if (string.IsNullOrEmpty(text)) return "";
 
-            var sb = new StringBuilder(text!.Length);
+            // CRLF and lone CR become LF
+            text = text!.Replace("\r\n", "\n").Replace('\r', '\n');
+
+            var sb = new StringBuilder(text.Length);
 
             // Process character by character using StringInfo to handle surrogate pairs
             int i = 0;
@@ -79,13 +79,46 @@ namespace KwtSMS
             }
 
             // 7. Strip HTML tags
-            var result = HtmlTagRegex.Replace(sb.ToString(), "");
+            return StripHtmlTags(sb.ToString());
+        }
 
-            return result;
+        // Removes HTML tags in one pass.
+        // "<" opens a tag before a letter, "/" + letter, "!" or "?", so "1 < 2" is kept.
+        // Checked at every ">" on the text kept so far, so removing one tag cannot leave another.
+        private static string StripHtmlTags(string text)
+        {
+            var output = new StringBuilder(text.Length);
+            int start = -1; // position in output of the first open tag
+            foreach (char c in text)
+            {
+                if (c == '>' && start >= 0)
+                {
+                    output.Length = start;
+                    start = -1;
+                    continue;
+                }
+                output.Append(c);
+                int n = output.Length;
+                if (start >= 0 || n < 2) continue;
+                bool letter = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
+                if ((letter || c == '!' || c == '?') && output[n - 2] == '<')
+                {
+                    start = n - 2;
+                }
+                else if (letter && n > 2 && output[n - 2] == '/' && output[n - 3] == '<')
+                {
+                    start = n - 3;
+                }
+            }
+            return output.ToString();
         }
 
         private static bool IsEmoji(int cp)
         {
+            // Watch and hourglass, media buttons and clocks, squares, star, circle
+            if ((cp >= 0x231A && cp <= 0x231B) || (cp >= 0x23E9 && cp <= 0x23FA)) return true;
+            if ((cp >= 0x25FD && cp <= 0x25FE) || (cp >= 0x2B1B && cp <= 0x2B1C)) return true;
+            if (cp == 0x2B50 || cp == 0x2B55) return true;
             // Mahjong tiles (U+1F000-U+1F02F)
             if (cp >= 0x1F000 && cp <= 0x1F02F) return true;
             // Playing cards (U+1F0A0-U+1F0FF)
@@ -139,6 +172,8 @@ namespace KwtSMS
         {
             return cp == 0x200E  // Left-to-right mark
                 || cp == 0x200F  // Right-to-left mark
+                || cp == 0x061C  // Arabic letter mark
+                || cp == 0x180E  // Mongolian vowel separator
                 || (cp >= 0x202A && cp <= 0x202E) // LRE, RLE, PDF, LRO, RLO
                 || (cp >= 0x2066 && cp <= 0x2069); // LRI, RLI, FSI, PDI
         }

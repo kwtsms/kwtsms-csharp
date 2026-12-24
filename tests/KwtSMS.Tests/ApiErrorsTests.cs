@@ -185,7 +185,7 @@ namespace KwtSMS.Tests
                 "ERR019", "ERR020", "ERR021", "ERR022", "ERR023",
                 "ERR024", "ERR025", "ERR026", "ERR027", "ERR028",
                 "ERR029", "ERR030", "ERR031", "ERR032", "ERR033",
-                "ERR034", "ERR035", "ERR036", "ERR037",
+                "ERR034", "ERR035", "ERR036", "ERR037", "ERR038",
                 "ERR_INVALID_INPUT"
             };
 
@@ -194,6 +194,12 @@ namespace KwtSMS.Tests
                 Assert.True(ApiErrors.Errors.ContainsKey(code), $"Missing error code: {code}");
                 Assert.False(string.IsNullOrEmpty(ApiErrors.Errors[code]), $"Empty action for: {code}");
             }
+        }
+
+        [Fact]
+        public void Err038_Has_Its_Text()
+        {
+            Assert.Equal("The number does not accept SMS from kwtSMS. Nothing was charged. Do not send to this number again.", ApiErrors.Errors["ERR038"]);
         }
 
         [Fact]

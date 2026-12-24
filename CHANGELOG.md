@@ -5,7 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.9.0] - 2026-12-30
+
+### Added
+- ERR038 and the list of blocked numbers in the send result.
+- `UNKNOWN_OUTCOME` result code for a send that may have reached kwtSMS but got no clear answer. Such a send is never retried automatically.
+- Optional `clientRef` on `Send()`, so that the same send is not made twice by one client instance. It works with up to 200 numbers per call; with more, nothing is sent and the result is `ERR_INVALID_INPUT`.
+- `REFERENCE_REUSED` result code: a reference used again for a different message is refused and nothing is sent.
+- `SendResult.Errors` lists the failed batches of a bulk send.
+
+### Changed
+- Message cleaning keeps text such as "1 < 2", and phone numbers with digits other than 0-9, Arabic or Persian are refused.
+
+### Fixed
+- Bug fixes.
 
 ## [0.8.1] - 2026-12-24
 
