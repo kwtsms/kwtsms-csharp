@@ -434,6 +434,8 @@ namespace KwtSMS
                     sendResult.PointsCharged = GetDouble(response, "points-charged");
                     sendResult.BalanceAfter = GetDouble(response, "balance-after");
                     sendResult.UnixTimestamp = GetLong(response, "unix-timestamp");
+                    var blockedNumbers = GetStringList(response, "blocked-numbers");
+                    sendResult.BlockedNumbers = blockedNumbers.Count > 0 ? blockedNumbers : null;
 
                     if (sendResult.BalanceAfter.HasValue)
                     {
@@ -869,6 +871,7 @@ namespace KwtSMS
 
             var msgIds = new List<string>();
             var errors = new List<BatchError>();
+            var blocked = new List<string>();
             int totalNumbers = 0;
             double totalPoints = 0; // double, keep decimal credits
             double? lastBalance = null;
@@ -891,6 +894,8 @@ namespace KwtSMS
 
                     var bal = GetDoubleFromDict(batchResult, "balance-after");
                     if (bal.HasValue) lastBalance = bal;
+
+                    blocked.AddRange(GetStringList(batchResult, "blocked-numbers"));
                 }
                 else
                 {
@@ -928,6 +933,7 @@ namespace KwtSMS
                 Numbers = totalNumbers,
                 PointsCharged = totalPoints,
                 BalanceAfter = lastBalance,
+                BlockedNumbers = blocked.Count > 0 ? blocked : null,
                 Invalid = invalidEntries.Count > 0 ? invalidEntries : null,
                 Errors = errors.Count > 0 ? errors : null,
                 // With nothing accepted, a lost batch must not read as a plain failure.

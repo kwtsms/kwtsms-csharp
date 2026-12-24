@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace KwtSMS
 {
     /// <summary>
-    /// Maps all 33 kwtSMS error codes to developer-friendly action messages.
+    /// Maps all 34 kwtSMS error codes to developer-friendly action messages.
     /// </summary>
     public static class ApiErrors
     {
@@ -51,6 +51,7 @@ namespace KwtSMS
             ["ERR036"] = "Emoji are not supported.",
             // ERR037 added (HTTPS required).
             ["ERR037"] = "HTTPS required. Use https://www.kwtsms.com/API/ (HTTPS). Plain http is refused from 2027-01-01.",
+            ["ERR038"] = "The number does not accept SMS from kwtSMS. Nothing was charged. Do not send to this number again.",
             ["ERR_INVALID_INPUT"] = "One or more phone numbers are invalid. See details above."
         };
 

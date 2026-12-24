@@ -63,6 +63,9 @@ namespace KwtSMS
         /// <summary>Developer-friendly action guidance.</summary>
         public string? Action { get; set; }
 
+        /// <summary>Numbers that got no SMS and cost nothing because their owner blocked them. Null when none.</summary>
+        public List<string>? BlockedNumbers { get; set; }
+
         /// <summary>Numbers that failed local validation.</summary>
         public List<InvalidEntry>? Invalid { get; set; }
 

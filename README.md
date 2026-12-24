@@ -287,6 +287,8 @@ if (result.Result == "ERROR")
 
 The library never throws exceptions. All methods return structured results.
 
+`ERR038` means the number does not accept SMS from kwtSMS. When only some numbers of a send are blocked, the result is `OK` and `result.BlockedNumbers` lists them (null when none).
+
 ## Cached Balance
 
 The client caches balance from `Verify()` and `Send()` responses:

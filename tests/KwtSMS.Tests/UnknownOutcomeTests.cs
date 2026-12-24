@@ -266,6 +266,59 @@ namespace KwtSMS.Tests
             Assert.Equal("NETWORK_ERROR", Client().Status("abc").Code);
         }
 
+        [Fact]
+        public void Err038_Is_Final_And_Frees_The_ClientRef()
+        {
+            var server = Serve(n => n == 1
+                ? Http("{\"result\":\"ERROR\",\"code\":\"ERR038\",\"description\":\"blocked\"}", 406)
+                : Http(Ok));
+            var client = Client();
+
+            var result = client.Send(Number, "Hello", null, "ref-038");
+
+            Assert.Equal("ERROR", result.Result);
+            Assert.Equal("ERR038", result.Code);
+            Assert.Equal("blocked", result.Description);
+            Assert.Equal(ApiErrors.Errors["ERR038"], result.Action);
+            Assert.Equal(1, server.Requests);
+            Assert.Equal("OK", client.Send(Number, "Hello", null, "ref-038").Result);
+            Assert.Equal(2, server.Requests);
+        }
+
+        [Fact]
+        public void Blocked_Numbers_Are_Read()
+        {
+            Serve(_ => Http(Ok.Replace("}", ",\"blocked-numbers\":[\"99900000002\"],\"new-field\":1}")));
+
+            var result = Client().Send(new[] { Number, "99900000002" }, "Hello");
+
+            Assert.Equal("OK", result.Result);
+            Assert.Equal(new[] { "99900000002" }, result.BlockedNumbers);
+        }
+
+        [Fact]
+        public void No_Blocked_Numbers_Is_Null()
+        {
+            Serve(_ => Http(Ok.Replace("}", ",\"new-field\":[1]}")));
+
+            var result = Client().Send(Number, "Hello");
+
+            Assert.Equal("OK", result.Result);
+            Assert.Null(result.BlockedNumbers);
+        }
+
+        [Fact]
+        public void Blocked_Numbers_Of_All_Batches_Are_Joined()
+        {
+            Serve(n => Http(Ok.Replace("}", ",\"blocked-numbers\":[\"9990000000" + n + "\"]}")));
+            var numbers = Enumerable.Range(0, 201).Select(i => "999100" + i.ToString("D5")).ToArray();
+
+            var result = Client().Send(numbers, "Hello");
+
+            Assert.Equal("OK", result.Result);
+            Assert.Equal(new[] { "99900000001", "99900000002" }, result.BlockedNumbers);
+        }
+
         [Theory]
         [InlineData(0)]
         [InlineData(129)]
