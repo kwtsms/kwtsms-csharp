@@ -48,7 +48,7 @@ namespace KwtSMS
             string password,
             string senderId = "KWT-SMS",
             bool testMode = false,
-            string logFile = "kwtsms.log")
+            string logFile = "")
             : this(username, password, senderId, testMode, logFile, "")
         {
         }
@@ -135,7 +135,7 @@ namespace KwtSMS
             var password = GetVar("KWTSMS_PASSWORD");
             var senderId = GetVar("KWTSMS_SENDER_ID", "KWT-SMS");
             var testModeStr = GetVar("KWTSMS_TEST_MODE", "0");
-            var logFile = GetVar("KWTSMS_LOG_FILE", "kwtsms.log");
+            var logFile = GetVar("KWTSMS_LOG_FILE", "");
 
             // Same values as the other kwtSMS libraries: 1, true, yes, on, any case.
             var tm = testModeStr.Trim();
