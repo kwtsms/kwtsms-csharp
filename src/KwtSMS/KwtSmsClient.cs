@@ -34,6 +34,21 @@ namespace KwtSMS
         private double? _cachedBalance;
         private double? _cachedPurchased;
 
+        private const int ClientRefMaxLength = 128;
+        private const int ClientRefMaxEntries = 1000;
+
+        // What a reference was used for and what came of it. Result is null while the first send is running.
+        private sealed class RefEntry
+        {
+            internal byte[] Hash = Array.Empty<byte>();
+            internal SendResult? Result;
+        }
+
+        // Client reference memory. Never sent to the API.
+        private readonly object _refsLock = new object();
+        private readonly Dictionary<string, RefEntry> _refs = new Dictionary<string, RefEntry>(StringComparer.Ordinal);
+        private readonly LinkedList<string> _refOrder = new LinkedList<string>();
+
         // testMode doc corrected, test sends hold credits until deleted from the queue.
         /// <summary>
         /// Create a new kwtSMS client.
@@ -272,8 +287,43 @@ namespace KwtSMS
         /// </summary>
         public SendResult Send(string[] mobiles, string message, string? sender = null)
         {
+            return Send(mobiles, message, sender, null);
+        }
+
+        /// <summary>
+        /// Send SMS with a client reference, so the same send is not made twice.
+        /// </summary>
+        /// <param name="mobile">Phone number(s).</param>
+        /// <param name="message">SMS message text.</param>
+        /// <param name="sender">Sender ID override, or null for the default.</param>
+        /// <param name="clientRef">Your reference, max 128 characters. With more than 200 numbers the call returns
+        /// ERR_INVALID_INPUT and sends nothing. A repeat after
+        /// an OK or UNKNOWN_OUTCOME result returns that result and sends nothing. Kept in this instance only, last
+        /// 1000 references, never sent to the API. Null means no reference.</param>
+        public SendResult Send(string mobile, string message, string? sender, string? clientRef)
+        {
+            return Send(new[] { mobile }, message, sender, clientRef);
+        }
+
+        /// <summary>
+        /// Send SMS to multiple phone numbers with a client reference.
+        /// </summary>
+        public SendResult Send(string[] mobiles, string message, string? sender, string? clientRef)
+        {
+            var claimed = false;
             try
             {
+                if (clientRef != null && (clientRef.Length == 0 || clientRef.Length > ClientRefMaxLength))
+                {
+                    return new SendResult
+                    {
+                        Result = "ERROR",
+                        Code = "ERR_INVALID_INPUT",
+                        Description = $"clientRef must be 1 to {ClientRefMaxLength} characters. Nothing was sent.",
+                        Action = ApiErrors.Errors["ERR_INVALID_INPUT"]
+                    };
+                }
+
                 // Clean message
                 var cleanedMessage = MessageUtils.CleanMessage(message);
                 if (string.IsNullOrWhiteSpace(cleanedMessage))
@@ -336,6 +386,18 @@ namespace KwtSMS
                     };
                 }
 
+                if (clientRef != null && validNumbers.Count > 200)
+                {
+                    return new SendResult
+                    {
+                        Result = "ERROR",
+                        Code = "ERR_INVALID_INPUT",
+                        Description = "clientRef can be used with at most 200 numbers per call. Nothing was sent.",
+                        Action = ApiErrors.Errors["ERR_INVALID_INPUT"],
+                        Invalid = invalidEntries.Count > 0 ? invalidEntries : null
+                    };
+                }
+
                 // Bulk send for >200 numbers
                 if (validNumbers.Count > 200)
                 {
@@ -348,6 +410,13 @@ namespace KwtSMS
                 payload["mobile"] = string.Join(",", validNumbers);
                 payload["message"] = cleanedMessage;
                 payload["test"] = _testMode ? "1" : "0";
+
+                if (clientRef != null)
+                {
+                    var early = RefBegin(clientRef, ContentHash(validNumbers, cleanedMessage, sender ?? _senderId));
+                    if (early != null) return early;
+                    claimed = true;
+                }
 
                 var response = HttpRequest.Post("send", payload, _logFile, _userAgent);
 
@@ -365,6 +434,8 @@ namespace KwtSMS
                     sendResult.PointsCharged = GetDouble(response, "points-charged");
                     sendResult.BalanceAfter = GetDouble(response, "balance-after");
                     sendResult.UnixTimestamp = GetLong(response, "unix-timestamp");
+                    var blockedNumbers = GetStringList(response, "blocked-numbers");
+                    sendResult.BlockedNumbers = blockedNumbers.Count > 0 ? blockedNumbers : null;
 
                     if (sendResult.BalanceAfter.HasValue)
                     {
@@ -378,11 +449,14 @@ namespace KwtSMS
                     sendResult.Action = response.ContainsKey("action") ? response["action"]?.ToString() : null;
                 }
 
+                if (claimed) RefEnd(clientRef!, sendResult);
+
                 return sendResult;
             }
             catch (Exception ex)
             {
                 Logger.WriteLog(_logFile, "send", null, null, false, $"Send error: {ex.Message}");
+                if (claimed) RefEnd(clientRef!, new SendResult { Result = "ERROR", Code = "CLIENT_ERROR" });
                 return new SendResult
                 {
                     Result = "ERROR",
@@ -699,6 +773,94 @@ namespace KwtSMS
 
         #region Private helpers
 
+        // SHA-256 of one send. The order of the numbers does not matter; they are already unique.
+        private byte[] ContentHash(List<string> numbers, string message, string sender)
+        {
+            var sorted = numbers.OrderBy(n => n, StringComparer.Ordinal).ToArray();
+            // JSON keeps the fields apart.
+            var content = System.Text.Json.JsonSerializer.Serialize(new object[] { sorted, message, sender, _testMode });
+            using var sha = System.Security.Cryptography.SHA256.Create();
+            return sha.ComputeHash(Encoding.UTF8.GetBytes(content));
+        }
+
+        // Claims a reference. Returns a result to hand back (nothing is sent), or null to go ahead.
+        private SendResult? RefBegin(string clientRef, byte[] hash)
+        {
+            lock (_refsLock)
+            {
+                if (!_refs.TryGetValue(clientRef, out var entry))
+                {
+                    _refs[clientRef] = new RefEntry { Hash = hash };
+                    _refOrder.AddLast(clientRef);
+                    // Drop the oldest finished ones; a running send keeps its reference.
+                    var node = _refOrder.First;
+                    while (_refOrder.Count > ClientRefMaxEntries && node != null)
+                    {
+                        var next = node.Next;
+                        if (_refs[node.Value].Result != null)
+                        {
+                            _refs.Remove(node.Value);
+                            _refOrder.Remove(node);
+                        }
+                        node = next;
+                    }
+                    return null;
+                }
+
+                if (!entry.Hash.SequenceEqual(hash))
+                {
+                    return new SendResult
+                    {
+                        Result = "ERROR",
+                        Code = "REFERENCE_REUSED",
+                        Description = "This client reference was already used for a different message.",
+                        Action = "Use a new reference for each new message."
+                    };
+                }
+
+                var stored = entry.Result;
+                if (stored == null)
+                {
+                    return new SendResult
+                    {
+                        Result = "ERROR",
+                        Code = "SEND_IN_PROGRESS",
+                        Description = "A send with this clientRef is still running. Nothing was sent.",
+                        Action = "Wait for the first send to finish before you use this clientRef again."
+                    };
+                }
+
+                var copy = stored.Copy();
+                if (copy.Result == "OK")
+                {
+                    copy.AlreadySent = true;
+                    copy.Note = "Already sent with this clientRef. Nothing was sent again.";
+                }
+                return copy;
+            }
+        }
+
+        // Keeps an OK or unknown result for the reference; forgets it after any other error.
+        private void RefEnd(string clientRef, SendResult result)
+        {
+            lock (_refsLock)
+            {
+                if (!_refs.ContainsKey(clientRef)) return;
+
+                if (result.Result == "OK" || result.Code == "UNKNOWN_OUTCOME")
+                {
+                    var stored = result.Copy();
+                    stored.Invalid = null;
+                    _refs[clientRef].Result = stored;
+                }
+                else
+                {
+                    _refs.Remove(clientRef);
+                    _refOrder.Remove(clientRef);
+                }
+            }
+        }
+
         private SendResult SendBulk(List<string> numbers, string message, string sender, List<InvalidEntry> invalidEntries)
         {
             var batches = new List<List<string>>();
@@ -708,7 +870,8 @@ namespace KwtSMS
             }
 
             var msgIds = new List<string>();
-            var errors = new List<Dictionary<string, object?>>();
+            var errors = new List<BatchError>();
+            var blocked = new List<string>();
             int totalNumbers = 0;
             double totalPoints = 0; // double, keep decimal credits
             double? lastBalance = null;
@@ -731,19 +894,19 @@ namespace KwtSMS
 
                     var bal = GetDoubleFromDict(batchResult, "balance-after");
                     if (bal.HasValue) lastBalance = bal;
+
+                    blocked.AddRange(GetStringList(batchResult, "blocked-numbers"));
                 }
                 else
                 {
-                    var errDict = new Dictionary<string, object?>
+                    errors.Add(new BatchError
                     {
-                        ["batch"] = batchIdx + 1,
-                        ["numbers"] = string.Join(",", batch)
-                    };
-                    if (batchResult.ContainsKey("code"))
-                        errDict["code"] = batchResult["code"]?.ToString() ?? "";
-                    if (batchResult.ContainsKey("description"))
-                        errDict["description"] = batchResult["description"]?.ToString() ?? "";
-                    errors.Add(errDict);
+                        Batch = batchIdx + 1,
+                        Numbers = batch,
+                        Code = batchResult.ContainsKey("code") ? batchResult["code"]?.ToString() : null,
+                        Description = batchResult.ContainsKey("description") ? batchResult["description"]?.ToString() : null,
+                        Action = batchResult.ContainsKey("action") ? batchResult["action"]?.ToString() : null
+                    });
                 }
             }
 
@@ -760,6 +923,8 @@ namespace KwtSMS
             else
                 overallResult = "ERROR";
 
+            var lost = errors.Any(e => e.Code == "UNKNOWN_OUTCOME");
+
             // Return as SendResult with bulk info in description
             return new SendResult
             {
@@ -768,7 +933,12 @@ namespace KwtSMS
                 Numbers = totalNumbers,
                 PointsCharged = totalPoints,
                 BalanceAfter = lastBalance,
+                BlockedNumbers = blocked.Count > 0 ? blocked : null,
                 Invalid = invalidEntries.Count > 0 ? invalidEntries : null,
+                Errors = errors.Count > 0 ? errors : null,
+                // With nothing accepted, a lost batch must not read as a plain failure.
+                Code = lost && overallResult == "ERROR" ? "UNKNOWN_OUTCOME" : null,
+                Action = lost ? HttpRequest.UnknownOutcomeAction : null,
                 Description = overallResult == "PARTIAL"
                     ? $"Bulk send completed with {errors.Count} failed batch(es) out of {batches.Count}."
                     : overallResult == "ERROR"

@@ -308,5 +308,16 @@ namespace KwtSMS.Tests
             Assert.True(valid);
             Assert.Null(error);
         }
+
+        [Theory]
+        [InlineData("\u096F\u096F\u096F\u096F\u096F\u096F\u096F\u096F")]
+        [InlineData("9655000000\u0966")]
+        [InlineData("\uFF19\uFF16\uFF1550000000")]
+        public void ValidatePhoneInput_RefusesDigitsOfOtherScripts(string raw)
+        {
+            var result = PhoneUtils.ValidatePhoneInput(raw);
+            Assert.False(result.IsValid);
+            Assert.Contains("not supported", result.Error);
+        }
     }
 }

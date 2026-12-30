@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Net;
 using System.Net.Http;
+using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
@@ -12,7 +15,8 @@ namespace KwtSMS
     /// </summary>
     internal static class HttpRequest
     {
-        private static HttpClient _client = new HttpClient
+        // A followed redirect would repeat the request; a send must go out once.
+        private static HttpClient _client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false })
         {
             Timeout = TimeSpan.FromSeconds(15)
         };
@@ -21,6 +25,73 @@ namespace KwtSMS
         {
             get => _client;
             set => _client = value;
+        }
+
+        // Replaced by the tests with a local server address.
+        internal static string BaseUrl { get; set; } = "https://www.kwtsms.com/API/";
+
+        internal const string UnknownOutcomeAction =
+            "The message may have been accepted. Check the Sending Queue or message " +
+            "reports in your kwtSMS account before you send it again.";
+
+        // The body is written only once a connection is up, so this tells a lost answer from a request that never left.
+        private sealed class SendContent : HttpContent
+        {
+            private readonly byte[] _body;
+
+            internal SendContent(string json)
+            {
+                _body = Encoding.UTF8.GetBytes(json);
+                Headers.ContentType = new MediaTypeHeaderValue("application/json") { CharSet = "utf-8" };
+            }
+
+            internal bool Started { get; private set; }
+
+            protected override Task SerializeToStreamAsync(Stream stream, TransportContext? context)
+            {
+                // HTTP handlers may resend a request on their own; a send must go out once.
+                if (Started) throw new InvalidOperationException("A send request is never written twice.");
+                Started = true;
+                return stream.WriteAsync(_body, 0, _body.Length);
+            }
+
+            protected override bool TryComputeLength(out long length)
+            {
+                length = _body.Length;
+                return true;
+            }
+        }
+
+        // Null when the reply to a send is a clear answer, else the reason it is not.
+        private static string? UnclearSendReply(int status, string body)
+        {
+            if (string.IsNullOrWhiteSpace(body)) return $"HTTP {status}: empty response body";
+
+            var reply = ParseJsonResponse(body);
+            reply.TryGetValue("result", out var result);
+            reply.TryGetValue("code", out var code);
+
+            // ParseJsonResponse marks unreadable bodies with PARSE_ERROR.
+            if (result == null || code?.ToString() == "PARSE_ERROR") return $"HTTP {status}: no readable result in the reply";
+
+            var apiError = result.ToString() == "ERROR" &&
+                           (code?.ToString() ?? "").StartsWith("ERR", StringComparison.Ordinal);
+            if (status >= 300 && status < 400) return $"HTTP {status}: redirect not followed";
+            return status >= 500 && !apiError ? $"HTTP {status}: server error" : null;
+        }
+
+        private static Dictionary<string, object?> UnknownOutcome(
+            string logFile, Dictionary<string, object?> payload, string description, string logDetail)
+        {
+            var response = new Dictionary<string, object?>
+            {
+                ["result"] = "ERROR",
+                ["code"] = "UNKNOWN_OUTCOME",
+                ["description"] = description,
+                ["action"] = UnknownOutcomeAction
+            };
+            Logger.WriteLog(logFile, "send", payload, response, false, logDetail);
+            return response;
         }
 
         /// <summary>
@@ -35,16 +106,25 @@ namespace KwtSMS
         {
             Dictionary<string, object?>? response = null;
             string? errorMsg = null;
+            SendContent? sendContent = null;
+            var status = 0;
 
             try
             {
-                var url = "https://www.kwtsms.com/API/" + endpoint + "/";
+                var url = BaseUrl + endpoint + "/";
                 var json = JsonSerializer.Serialize(payload);
-                var content = new StringContent(json, Encoding.UTF8, "application/json");
-                content.Headers.ContentType!.MediaType = "application/json";
+                HttpContent content;
+                if (endpoint == "send")
+                    content = sendContent = new SendContent(json);
+                else
+                    content = new StringContent(json, Encoding.UTF8, "application/json");
 
                 using var request = new HttpRequestMessage(HttpMethod.Post, url);
                 request.Content = content;
+#if NETSTANDARD2_0
+                // .NET Framework can resubmit on a kept-alive connection.
+                if (sendContent != null) request.Headers.ConnectionClose = true;
+#endif
                 request.Headers.Accept.Clear();
                 request.Headers.Accept.Add(new System.Net.Http.Headers.MediaTypeWithQualityHeaderValue("application/json"));
                 // "kwtsms-csharp/<version>", prefixed by the app token when given.
@@ -52,7 +132,14 @@ namespace KwtSMS
                 request.Headers.TryAddWithoutValidation("User-Agent", userAgent.Length > 0 ? userAgent : KwtSmsClient.BuildUserAgent());
 
                 var httpResponse = _client.SendAsync(request).GetAwaiter().GetResult();
+                status = (int)httpResponse.StatusCode;
                 var body = httpResponse.Content.ReadAsStringAsync().GetAwaiter().GetResult();
+
+                if (sendContent != null)
+                {
+                    var reason = UnclearSendReply(status, body);
+                    if (reason != null) return UnknownOutcome(logFile, payload, reason, reason);
+                }
 
                 if (string.IsNullOrWhiteSpace(body))
                 {
@@ -83,6 +170,13 @@ namespace KwtSMS
                 Logger.WriteLog(logFile, endpoint, payload, response, ok, errorMsg);
                 PreferExactCredits(response); // prefer *-exact credit fields
                 return response;
+            }
+            catch (Exception ex) when (sendContent != null && (sendContent.Started || status > 0))
+            {
+                var description = ex is TaskCanceledException
+                    ? "Request timed out after 15 seconds"
+                    : "The connection failed after the request was sent.";
+                return UnknownOutcome(logFile, payload, description, $"Unknown outcome: {ex.Message}");
             }
             catch (TaskCanceledException)
             {
