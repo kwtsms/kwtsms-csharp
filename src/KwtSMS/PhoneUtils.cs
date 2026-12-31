@@ -39,8 +39,9 @@ namespace KwtSMS
 
             // Strip domestic trunk prefix (leading 0 after country code).
             // e.g. 9660559... → 966559...,  9710512... → 971512...,  20010... → 2010...
+            // A local number of 9 digits or less can start like a foreign code: it keeps its 0.
             var cc = FindCountryCode(result);
-            if (cc != null)
+            if (cc != null && result.Length > 9)
             {
                 var local = result.Substring(cc.Length);
                 if (local.Length > 0 && local[0] == '0')

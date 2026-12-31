@@ -36,6 +36,11 @@ namespace KwtSMS.Tests
             TestNumber.AssertSame(TestNumber.Get(), PhoneUtils.NormalizePhone(input));
         }
 
+        [Theory]
+        [InlineData("98000000")]
+        [InlineData("55012345")]
+        public void NormalizePhone_ShortLocalNumberKeepsItsZero(string n) => Assert.Equal(n, PhoneUtils.NormalizePhone(n));
+
         [Fact]
         public void NormalizePhone_EmptyString()
         {
