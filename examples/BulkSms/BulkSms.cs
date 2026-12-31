@@ -15,7 +15,7 @@ if (!ok)
 }
 Console.WriteLine($"Balance: {balance} credits");
 
-// For >200 numbers, the client automatically splits into batches of 200
+// For >500 numbers, the client automatically splits into batches of 500
 // with a 0.5s delay between batches to respect rate limits.
 // ERR013 (queue full) is retried automatically with exponential backoff.
 

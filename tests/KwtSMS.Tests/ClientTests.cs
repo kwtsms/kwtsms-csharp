@@ -581,7 +581,7 @@ namespace KwtSMS.Tests
         // offline replacement for the removed live 250-number bulk test.
         // Numbers are generated here and only ever reach the mock handler.
         [Fact]
-        public void Send_Bulk250_BatchesInto200And50()
+        public void Send_Bulk550_BatchesInto500And50()
         {
             var batchSizes = new List<int>();
             var sentNumbers = new List<string>();
@@ -608,20 +608,20 @@ namespace KwtSMS.Tests
                 };
             });
 
-            var numbers = new string[250];
+            var numbers = new string[550];
             for (int i = 0; i < numbers.Length; i++)
                 numbers[i] = "9655" + i.ToString("D7");
 
-            var result = client.Send(string.Join(",", numbers), "C# client bulk test (250 numbers, mocked)");
+            var result = client.Send(string.Join(",", numbers), "C# client bulk test (550 numbers, mocked)");
 
-            Assert.Equal(new[] { 200, 50 }, batchSizes);
+            Assert.Equal(new[] { 500, 50 }, batchSizes);
             Assert.True(numbers.SequenceEqual(sentNumbers), "every number sent once, in order (values hidden)");
             Assert.Equal("OK", result.Result);
             Assert.Equal("bulk1,bulk2", result.MsgId);
-            Assert.Equal(250, result.Numbers);
-            Assert.Equal(250, result.PointsCharged);
-            Assert.Equal(750.0, result.BalanceAfter);
-            Assert.Equal(750.0, client.CachedBalance);
+            Assert.Equal(550, result.Numbers);
+            Assert.Equal(550, result.PointsCharged);
+            Assert.Equal(450.0, result.BalanceAfter);
+            Assert.Equal(450.0, client.CachedBalance);
         }
 
         // User-Agent identifies the library and the calling app.

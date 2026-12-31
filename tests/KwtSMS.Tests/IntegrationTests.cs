@@ -229,7 +229,7 @@ namespace KwtSMS.Tests
         }
 
         // the live 250-number bulk test was removed (it sent to a generated
-        // number range); ClientTests.Send_Bulk250_BatchesInto200And50 covers the 200 + 50 batching
+        // number range); ClientTests.Send_Bulk550_BatchesInto500And50 covers the 500 + 50 batching
         // offline.
     }
 }

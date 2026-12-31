@@ -134,7 +134,7 @@ The `Send` method automatically:
 - Deduplicates numbers before sending
 - Cleans message text (strips emojis, HTML, hidden characters, converts Arabic digits)
 - Validates numbers locally before calling the API
-- For >200 numbers: auto-batches with 0.5s delay, retries ERR013 with exponential backoff
+- For >500 numbers: auto-batches with 0.5s delay, retries ERR013 with exponential backoff
 
 ### Send with Retry (ERR028)
 
@@ -149,7 +149,7 @@ ERR028 only happens when Duplicate SMS protection is enabled in your account's A
 
 - If a send may have reached kwtSMS but the answer was lost (read timeout, connection reset, a redirect, 5xx or non-JSON reply), the result has `Code == "UNKNOWN_OUTCOME"`. Check the Sending Queue or message reports in your account before you send again. It is never retried automatically. `NETWORK_ERROR` and `TIMEOUT` on a send mean the request never reached kwtSMS.
 - In a bulk send the next batch still goes out, and the lost batch is listed in `Errors` with `UNKNOWN_OUTCOME`. If no batch was accepted and at least one was lost, the result `Code` is `UNKNOWN_OUTCOME` too.
-- Optional `clientRef` (max 128 characters, at most 200 numbers per call, otherwise `ERR_INVALID_INPUT` and nothing is sent; kept in this `KwtSmsClient` instance only, never sent to the API): the same reference after an OK or unknown result returns that result and sends nothing; while the first send is running it returns `SEND_IN_PROGRESS`. An API error or network error does not keep the reference. The same reference with other numbers, message, sender ID or test mode returns `REFERENCE_REUSED` and nothing is sent, also while the first send is running (the order of the numbers and duplicates do not count): use a new reference for each new message. Only the last 1000 references are remembered; the oldest finished ones are dropped, and one whose send is still running is always kept.
+- Optional `clientRef` (max 128 characters, at most 500 numbers per call, otherwise `ERR_INVALID_INPUT` and nothing is sent; kept in this `KwtSmsClient` instance only, never sent to the API): the same reference after an OK or unknown result returns that result and sends nothing; while the first send is running it returns `SEND_IN_PROGRESS`. An API error or network error does not keep the reference. The same reference with other numbers, message, sender ID or test mode returns `REFERENCE_REUSED` and nothing is sent, also while the first send is running (the order of the numbers and duplicates do not count): use a new reference for each new message. Only the last 1000 references are remembered; the oldest finished ones are dropped, and one whose send is still running is always kept.
 
 ```csharp
 var result = sms.Send("965XXXXXXXX", "Your OTP is: 123456", sender: null, clientRef: "order-1042-otp");
@@ -423,7 +423,7 @@ BEFORE GOING LIVE:
 | [RawApi](examples/RawApi/) | Call every endpoint directly with HttpClient (no library needed) |
 | [BasicUsage](examples/BasicUsage/) | Connect, verify, send SMS |
 | [OtpFlow](examples/OtpFlow/) | OTP with proper error handling |
-| [BulkSms](examples/BulkSms/) | Auto-batching for >200 numbers |
+| [BulkSms](examples/BulkSms/) | Auto-batching for >500 numbers |
 | [AspNetEndpoint](examples/AspNetEndpoint/) | ASP.NET Core minimal API |
 | [ErrorHandling](examples/ErrorHandling/) | Error codes, validation, cleaning |
 | [OtpProduction](examples/OtpProduction/) | Production OTP with rate limiting |
@@ -445,7 +445,7 @@ dotnet test --filter "Category=Integration"
 - **Phone normalization**: `+`, `00`, spaces, dashes, dots, parentheses stripped. Arabic-Indic digits converted. Leading zeros removed.
 - **Duplicate phone removal**: If the same number appears multiple times (in different formats), it is sent only once.
 - **Message cleaning**: Emojis removed (surrogate-pair safe). Hidden control characters (BOM, zero-width spaces, directional marks) removed. HTML tags stripped. Arabic-Indic digits in message body converted to Latin.
-- **Batch splitting**: More than 200 numbers are automatically split into batches of 200 with 0.5s delay between batches.
+- **Batch splitting**: More than 500 numbers are automatically split into batches of 500 with 0.5s delay between batches.
 - **ERR013 retry**: Queue-full errors are automatically retried up to 3 times with exponential backoff (30s / 60s / 120s).
 - **Error enrichment**: Every API error response includes an `Action` field with a developer-friendly fix hint.
 - **Credential masking**: Passwords are always masked as `***` in log files. Never exposed.

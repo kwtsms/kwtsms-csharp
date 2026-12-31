@@ -270,7 +270,7 @@ namespace KwtSMS
         /// <summary>
         /// Send SMS to one or more phone numbers.
         /// Numbers are normalized and validated before sending.
-        /// For more than 200 numbers, automatically batches into groups of 200.
+        /// For more than 500 numbers, automatically batches into groups of 500.
         /// Never throws exceptions.
         /// </summary>
         /// <param name="mobile">Phone number(s). Can be a single number, comma-separated, or multiple strings.</param>
@@ -296,7 +296,7 @@ namespace KwtSMS
         /// <param name="mobile">Phone number(s).</param>
         /// <param name="message">SMS message text.</param>
         /// <param name="sender">Sender ID override, or null for the default.</param>
-        /// <param name="clientRef">Your reference, max 128 characters. With more than 200 numbers the call returns
+        /// <param name="clientRef">Your reference, max 128 characters. With more than 500 numbers the call returns
         /// ERR_INVALID_INPUT and sends nothing. A repeat after
         /// an OK or UNKNOWN_OUTCOME result returns that result and sends nothing. Kept in this instance only, last
         /// 1000 references, never sent to the API. Null means no reference.</param>
@@ -386,20 +386,20 @@ namespace KwtSMS
                     };
                 }
 
-                if (clientRef != null && validNumbers.Count > 200)
+                if (clientRef != null && validNumbers.Count > 500)
                 {
                     return new SendResult
                     {
                         Result = "ERROR",
                         Code = "ERR_INVALID_INPUT",
-                        Description = "clientRef can be used with at most 200 numbers per call. Nothing was sent.",
+                        Description = "clientRef can be used with at most 500 numbers per call. Nothing was sent.",
                         Action = ApiErrors.Errors["ERR_INVALID_INPUT"],
                         Invalid = invalidEntries.Count > 0 ? invalidEntries : null
                     };
                 }
 
-                // Bulk send for >200 numbers
-                if (validNumbers.Count > 200)
+                // Bulk send for >500 numbers
+                if (validNumbers.Count > 500)
                 {
                     return SendBulk(validNumbers, cleanedMessage, sender ?? _senderId, invalidEntries);
                 }
@@ -864,9 +864,9 @@ namespace KwtSMS
         private SendResult SendBulk(List<string> numbers, string message, string sender, List<InvalidEntry> invalidEntries)
         {
             var batches = new List<List<string>>();
-            for (int i = 0; i < numbers.Count; i += 200)
+            for (int i = 0; i < numbers.Count; i += 500)
             {
-                batches.Add(numbers.GetRange(i, Math.Min(200, numbers.Count - i)));
+                batches.Add(numbers.GetRange(i, Math.Min(500, numbers.Count - i)));
             }
 
             var msgIds = new List<string>();

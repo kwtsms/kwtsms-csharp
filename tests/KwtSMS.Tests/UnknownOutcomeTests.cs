@@ -311,7 +311,7 @@ namespace KwtSMS.Tests
         public void Blocked_Numbers_Of_All_Batches_Are_Joined()
         {
             Serve(n => Http(Ok.Replace("}", ",\"blocked-numbers\":[\"9990000000" + n + "\"]}")));
-            var numbers = Enumerable.Range(0, 201).Select(i => "999100" + i.ToString("D5")).ToArray();
+            var numbers = Enumerable.Range(0, 501).Select(i => "999100" + i.ToString("D5")).ToArray();
 
             var result = Client().Send(numbers, "Hello");
 
@@ -513,11 +513,11 @@ namespace KwtSMS.Tests
             Enumerable.Range(0, count).Select(i => (99900000001L + i).ToString()).ToArray();
 
         [Fact]
-        public void ClientRef_With_Over_200_Numbers_Sends_Nothing()
+        public void ClientRef_With_Over_500_Numbers_Sends_Nothing()
         {
             var server = Serve(_ => Http(Ok));
 
-            var result = Client().Send(Numbers(201), "Hello", null, "r1");
+            var result = Client().Send(Numbers(501), "Hello", null, "r1");
 
             Assert.Equal("ERR_INVALID_INPUT", result.Code);
             Assert.Equal(0, server.Requests);
@@ -527,7 +527,7 @@ namespace KwtSMS.Tests
         public void ClientRef_Counts_Numbers_After_Duplicates_Are_Removed()
         {
             var server = Serve(_ => Http(Ok));
-            var numbers = Numbers(200).Concat(Numbers(5)).ToArray();
+            var numbers = Numbers(500).Concat(Numbers(5)).ToArray();
 
             Assert.Equal("OK", Client().Send(numbers, "Hello", null, "r1").Result);
             Assert.Equal(1, server.Requests);
@@ -541,7 +541,7 @@ namespace KwtSMS.Tests
             var error = Http("{\"result\":\"ERROR\",\"code\":\"ERR010\"}");
             Serve(n => firstIsApiError && n == 1 ? error : null);
 
-            var result = Client().Send(Numbers(250), "Hello");
+            var result = Client().Send(Numbers(550), "Hello");
 
             AssertUnknown(result);
             Assert.Equal(2, result.Errors!.Count);
@@ -551,13 +551,13 @@ namespace KwtSMS.Tests
         public void Bulk_Lists_The_Lost_Batch_And_Continues()
         {
             var server = Serve(n => n == 2 ? null : Http(Ok));
-            var result = Client().Send(Numbers(450), "Hello");
+            var result = Client().Send(Numbers(1050), "Hello");
 
             Assert.Equal("PARTIAL", result.Result);
             var lost = Assert.Single(result.Errors!);
             Assert.Equal(2, lost.Batch);
             Assert.Equal("UNKNOWN_OUTCOME", lost.Code);
-            Assert.Equal(200, lost.Numbers.Count);
+            Assert.Equal(500, lost.Numbers.Count);
             Assert.Equal(HttpRequest.UnknownOutcomeAction, result.Action);
             Assert.Equal(3, server.Requests);
         }

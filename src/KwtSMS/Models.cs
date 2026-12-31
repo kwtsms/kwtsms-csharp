@@ -31,7 +31,7 @@ namespace KwtSMS
     }
 
     /// <summary>
-    /// Result of a single send operation (up to 200 numbers).
+    /// Result of a single send operation (up to 500 numbers).
     /// </summary>
     public class SendResult
     {
@@ -69,7 +69,7 @@ namespace KwtSMS
         /// <summary>Numbers that failed local validation.</summary>
         public List<InvalidEntry>? Invalid { get; set; }
 
-        /// <summary>Failed batches of a bulk send (over 200 numbers), null when none failed.</summary>
+        /// <summary>Failed batches of a bulk send (over 500 numbers), null when none failed.</summary>
         public List<BatchError>? Errors { get; set; }
 
         /// <summary>True when this is the stored OK result of an earlier send with the same clientRef.</summary>
