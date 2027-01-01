@@ -41,6 +41,27 @@ namespace KwtSMS.Tests
         [InlineData("55012345")]
         public void NormalizePhone_ShortLocalNumberKeepsItsZero(string n) => Assert.Equal(n, PhoneUtils.NormalizePhone(n));
 
+        [Theory]
+        [InlineData("98000000", true)]
+        [InlineData("98100000", true)]
+        [InlineData("66000000", true)]
+        [InlineData("41000000", true)]
+        [InlineData("9800 0000", true)]
+        [InlineData("098000000", true)]
+        [InlineData("+98000000", false)]
+        [InlineData("0098000000", false)]
+        [InlineData("22110000", false)]
+        [InlineData("980000000", false)]
+        public void ValidatePhoneInput_KuwaitNumberWithoutCountryCode(string raw, bool hint)
+        {
+            var result = PhoneUtils.ValidatePhoneInput(raw);
+            Assert.False(result.IsValid);
+            Assert.Equal(hint, result.Error!.Contains("add 965 in front"));
+        }
+
+        [Fact]
+        public void NormalizePhone_IvoryCoastKeepsItsZero() => Assert.Equal("2250712345678", PhoneUtils.NormalizePhone("2250712345678"));
+
         [Fact]
         public void NormalizePhone_EmptyString()
         {

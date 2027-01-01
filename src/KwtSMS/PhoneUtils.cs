@@ -44,7 +44,8 @@ namespace KwtSMS
             if (cc != null && result.Length > 9)
             {
                 var local = result.Substring(cc.Length);
-                if (local.Length > 0 && local[0] == '0')
+                // Some countries keep the 0 (Ivory Coast): a number that is valid with it stays as it is.
+                if (local.Length > 0 && local[0] == '0' && !ValidatePhoneFormat(result).Valid)
                     result = cc + local.TrimStart('0');
             }
 
@@ -297,6 +298,12 @@ namespace KwtSMS
 
             // Country-specific format validation
             var (valid, error) = ValidatePhoneFormat(normalized);
+            // A Kuwait number typed without 965 looks like the start of another country's number
+            if (!valid && normalized.Length == 8 && "4569".IndexOf(normalized[0]) >= 0 && input.IndexOf('+') < 0
+                && !input.StartsWith("00", StringComparison.Ordinal)
+                && !input.StartsWith("\u0660\u0660", StringComparison.Ordinal)
+                && !input.StartsWith("\u06f0\u06f0", StringComparison.Ordinal))
+                error = $"'{input}' has no country code or is not complete. For a Kuwait number add 965 in front, for example 965XXXXXXXX";
             if (!valid)
                 return new PhoneValidationResult { IsValid = false, Error = error, Normalized = normalized };
 
