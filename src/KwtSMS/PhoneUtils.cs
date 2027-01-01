@@ -44,7 +44,8 @@ namespace KwtSMS
             if (cc != null && result.Length > 9)
             {
                 var local = result.Substring(cc.Length);
-                if (local.Length > 0 && local[0] == '0')
+                // Some countries keep the 0 (Ivory Coast): a number that is valid with it stays as it is.
+                if (local.Length > 0 && local[0] == '0' && !ValidatePhoneFormat(result).Valid)
                     result = cc + local.TrimStart('0');
             }
 

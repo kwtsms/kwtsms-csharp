@@ -42,6 +42,9 @@ namespace KwtSMS.Tests
         public void NormalizePhone_ShortLocalNumberKeepsItsZero(string n) => Assert.Equal(n, PhoneUtils.NormalizePhone(n));
 
         [Fact]
+        public void NormalizePhone_IvoryCoastKeepsItsZero() => Assert.Equal("2250712345678", PhoneUtils.NormalizePhone("2250712345678"));
+
+        [Fact]
         public void NormalizePhone_EmptyString()
         {
             Assert.Equal("", PhoneUtils.NormalizePhone(""));
